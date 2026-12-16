@@ -30,6 +30,9 @@ desktop.ini
 .env.*
 !.env.example
 
+# Local working files
+.local/
+
 # Claude Code, local only
 .claude/
 CLAUDE.local.md

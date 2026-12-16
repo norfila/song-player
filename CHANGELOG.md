@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1] - 2026-12-16
+
+### Changed
+
+- Release builds use machine-independent source paths.
+
 ## [0.5.0] - 2026-11-16
 
 First public release.

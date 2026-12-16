@@ -189,6 +189,12 @@ and settings exports use the formats `song-player-theme` and
 `song-player-settings`. Builds before 0.5.0 are not upgraded in place, and
 their data folder and export files are not picked up automatically.
 
+## Privacy
+
+Song Player makes no internet connections of its own. The library, playlists,
+settings and listening history stay on your PC. Details are in the
+[privacy policy](https://norfila.com/apps/song-player/privacy/).
+
 ## License
 
 Song Player is licensed under the GNU General Public License, version 3 or

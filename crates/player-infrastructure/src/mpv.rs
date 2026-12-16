@@ -196,10 +196,14 @@ impl MpvEngine {
             }
         }
         // Convenience for development; production resources are passed above.
-        let development =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/mpv");
-        for name in names {
-            candidates.push(development.join(name));
+        // Debug builds only, so a release does not carry the source folder's path.
+        #[cfg(debug_assertions)]
+        {
+            let development =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/mpv");
+            for name in names {
+                candidates.push(development.join(name));
+            }
         }
         candidates.extend(names.iter().map(PathBuf::from));
         let mut diagnostics = Vec::new();

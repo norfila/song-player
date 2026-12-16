@@ -933,6 +933,9 @@ pub fn run() {
                 search.push(dir.join("mpv"));
                 search.push(dir.join("resources/mpv"));
             }
+            // The source folder as a fallback in debug builds only, so a
+            // release does not carry its path.
+            #[cfg(debug_assertions)]
             search.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/mpv"));
             let executable = if cfg!(windows) {
                 "ffmpeg.exe"
@@ -944,6 +947,7 @@ pub fn run() {
                 tool_search.push(dir.join("ffmpeg").join(executable));
                 tool_search.push(dir.join("resources/ffmpeg").join(executable));
             }
+            #[cfg(debug_assertions)]
             tool_search.push(
                 PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                     .join("resources/ffmpeg")

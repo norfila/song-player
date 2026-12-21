@@ -16,10 +16,6 @@ src-tauri/resources/mpv/*.so*
 src-tauri/resources/mpv/*.dylib
 src-tauri/resources/ffmpeg/*.exe
 
-# Working notes, kept local
-PLAN.md
-docs/
-
 # OS
 .DS_Store
 Thumbs.db

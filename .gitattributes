@@ -1,0 +1,7 @@
+# Normalise line endings of text files in the repository
+* text=auto
+
+# Binary files
+*.png binary
+*.ico binary
+*.icns binary

@@ -8,7 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
-    "test:ui": "node --test --test-isolation=none src/lib/state.test.mjs src/lib/shortcuts.test.mjs src/lib/theme.test.mjs src/lib/settings-transfer.test.mjs src/lib/volume-wheel.test.mjs src/lib/power-search.test.mjs src/lib/library-paths.test.mjs src/lib/waveform.test.mjs",
+    "test:ui": "node --test --test-isolation=none src/lib/state.test.mjs src/lib/shortcuts.test.mjs src/lib/theme.test.mjs src/lib/settings-transfer.test.mjs src/lib/volume-wheel.test.mjs src/lib/power-search.test.mjs src/lib/library-paths.test.mjs src/lib/waveform.test.mjs src/lib/text-fields.test.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "tauri": "tauri",
     "desktop": "node scripts/desktop.mjs dev",

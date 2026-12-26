@@ -25,7 +25,7 @@ export function PlaylistMembershipDialog({ tracks, playlists, onSave, onCreate, 
   const results = playlists.filter(list => list.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return <Dialog title={t('workspace.membership')} onClose={() => { if (!busy) onClose(); }} className="membership-dialog">
     <div className="expansion-dialog-heading"><div><h2>{t('workspace.membership')}</h2><p>{t('workspace.membershipHint', { count: tracks.length })}</p></div><button className="icon-button" aria-label={t('app.close')} disabled={busy} onClick={onClose}><X size={20} /></button></div>
-    <div className="expansion-search"><Search size={17} /><input data-autofocus value={query} onChange={event => setQuery(event.target.value)} placeholder={t('workspace.searchPlaylists')} aria-label={t('workspace.searchPlaylists')} /></div>
+    <div className="expansion-search"><Search size={17} /><input data-autofocus value={query} autoCorrect="off" onChange={event => setQuery(event.target.value)} placeholder={t('workspace.searchPlaylists')} aria-label={t('workspace.searchPlaylists')} /></div>
     <div className="membership-results">{results.map(list => {
       const state = choices[list.id] ?? membership(list);
       return <label className="membership-choice" key={list.id}><input type="checkbox" checked={state === true} ref={input => { if (input) input.indeterminate = state === 'mixed'; }} disabled={busy} onChange={event => setChoices(current => ({ ...current, [list.id]: event.target.checked }))} /><PlaylistIcon icon={list.icon} /><span>{list.name}{state === 'mixed' && <small>{t('workspace.someSelected')}</small>}</span><small>{t('library.tracks', { count: list.trackIds.length })}</small></label>;

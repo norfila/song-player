@@ -106,7 +106,7 @@ export function AppearanceEditor({ value, onChange, onPreview, onImport, onExpor
         <button type="button" className="button secondary" disabled={busy || !valid || draft.customThemes.length >= 32} onClick={duplicate}><Copy size={14} />{t('appearance.duplicate')}</button>
       </div>
     </div>
-    {custom && <div className="theme-name-row"><label htmlFor={`${id}-name`}>{t('appearance.name')}</label><input id={`${id}-name`} value={selected.name} maxLength={80} disabled={busy} onChange={event => update({ name: event.target.value })} />
+    {custom && <div className="theme-name-row"><label htmlFor={`${id}-name`}>{t('appearance.name')}</label><input id={`${id}-name`} value={selected.name} maxLength={80} autoCorrect="off" disabled={busy} onChange={event => update({ name: event.target.value })} />
       <button type="button" className="icon-button danger" disabled={busy} aria-label={t('appearance.delete')} title={t('appearance.delete')}
         onClick={() => setDraft(current => ({ activeThemeId: selected.base, customThemes: current.customThemes.filter(theme => theme.id !== selected.id) }))}><Trash2 size={16} /></button>
     </div>}
@@ -116,7 +116,7 @@ export function AppearanceEditor({ value, onChange, onPreview, onImport, onExpor
         <label htmlFor={`${id}-${key}-text`}>{t(`appearance.colors.${key}`)}</label><div className="theme-color-inputs">
           <input type="color" aria-label={t('appearance.pickColor', { name: t(`appearance.colors.${key}`) })} value={/^#[0-9a-f]{6}$/i.test(selected.colors[key]) ? selected.colors[key] : '#000000'}
             onChange={event => update({ colors: { ...selected.colors, [key]: event.target.value.toUpperCase() } })} />
-          <input id={`${id}-${key}-text`} type="text" value={selected.colors[key]} maxLength={7} spellCheck={false} autoComplete="off"
+          <input id={`${id}-${key}-text`} type="text" value={selected.colors[key]} maxLength={7} spellCheck={false} autoComplete="off" autoCorrect="off"
             aria-invalid={!/^#[0-9a-f]{6}$/i.test(selected.colors[key])} onChange={event => update({ colors: { ...selected.colors, [key]: event.target.value.toUpperCase() } })} />
         </div></div>)}</div>
     </fieldset>

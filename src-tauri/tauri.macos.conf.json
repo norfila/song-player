@@ -27,6 +27,7 @@
       "resources/ffmpeg/": null,
       "macos/de.lproj/InfoPlist.strings": "de.lproj/InfoPlist.strings"
     },
+    "externalBin": ["macos/runtime/ffmpeg"],
     "fileAssociations": [
       {
         "ext": ["mp3", "wav", "m4a", "aac"],
@@ -65,21 +66,7 @@
       "signingIdentity": "-",
       "entitlements": "./Entitlements.plist",
       "minimumSystemVersion": "14.4",
-      "frameworks": [
-        "./resources/mpv/libmpv.dylib",
-        "./resources/mpv/libavcodec.dylib",
-        "./resources/mpv/libavfilter.dylib",
-        "./resources/mpv/libavformat.dylib",
-        "./resources/mpv/libavutil.dylib",
-        "./resources/mpv/libswresample.dylib",
-        "./resources/mpv/libswscale.dylib",
-        "./resources/mpv/libmbedcrypto.dylib",
-        "./resources/mpv/libmbedtls.dylib",
-        "./resources/mpv/libmbedx509.dylib",
-        "./resources/mpv/libogg.dylib",
-        "./resources/mpv/libvorbis.dylib",
-        "./resources/mpv/libvorbisenc.dylib"
-      ]
+      "frameworks": ["./macos/runtime/libmpv.dylib"]
     }
   }
 }

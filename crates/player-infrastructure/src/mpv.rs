@@ -437,8 +437,12 @@ fn library_candidates(
     // Debug builds only, so a release does not carry the source folder's path.
     #[cfg(debug_assertions)]
     {
-        let development =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/mpv");
+        let folder = if cfg!(target_os = "macos") {
+            "../../src-tauri/macos/runtime"
+        } else {
+            "../../src-tauri/resources/mpv"
+        };
+        let development = Path::new(env!("CARGO_MANIFEST_DIR")).join(folder);
         for name in names {
             candidates.push(development.join(name));
         }

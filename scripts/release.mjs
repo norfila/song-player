@@ -2,10 +2,10 @@
 // Windows: an installer. macOS: a disk image for Apple silicon and Intel.
 // Linux: a package for Debian and Ubuntu, for the kind of processor it is built on.
 // All of them contain the license texts of everything that is built in. What the
-// app brings along (libmpv, FFmpeg) has to be fetched first, see README.md.
+// app brings along (libmpv, FFmpeg) has to be fetched or built first, see README.md.
 // The result is in target/publish/files.
 import { execFileSync, execSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -24,6 +24,7 @@ const licenses = join(work, 'licenses');
 const files = join(work, 'files');
 const built = join(work, MAC ? 'universal-apple-darwin' : '', 'release');
 const bundles = join(built, 'bundle', MAC ? 'dmg' : LINUX ? 'deb' : 'nsis');
+const runtime = join(root, 'src-tauri', 'macos', 'runtime'); // made by build-mpv.mjs
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const run = (program, args, options = {}) => execFileSync(program, args, { cwd: root, encoding: 'utf8', maxBuffer: 1e9, ...options });
 
@@ -50,12 +51,10 @@ function forMac() {
   process.env.CI = 'true';
   build('app,dmg', '--target', 'universal-apple-darwin');
   const app = join(built, 'bundle', 'macos', 'Song Player.app');
-  const program = join(app, 'Contents', 'MacOS', 'song-player');
-  checkPaths(program);
   // A downloaded app with a broken signature is refused as damaged.
   run('codesign', ['--verify', '--deep', '--strict', app]);
-  const libraries = join(app, 'Contents', 'Frameworks');
-  for (const file of [program, ...readdirSync(libraries).map(name => join(libraries, name))]) {
+  for (const file of ['MacOS/song-player', 'MacOS/ffmpeg', 'Frameworks/libmpv.dylib'].map(name => join(app, 'Contents', name))) {
+    checkPaths(file);
     const kinds = run('lipo', ['-archs', file]).trim().split(' ');
     for (const kind of ['arm64', 'x86_64']) if (!kinds.includes(kind)) throw new Error(`${file} has no part for ${kind}.`);
   }
@@ -65,6 +64,8 @@ function forMac() {
     if (types && types.length < endings.length) throw new Error(`macOS would not offer the app for all of these: ${endings.join(', ')}. Give those Tauri has names for an entry of their own.`);
   }
   offer('.dmg', 'macos-universal.dmg');
+  // The licenses of libmpv and FFmpeg ask for their source in the same place as the app.
+  cpSync(join(runtime, 'source.tar'), join(files, `song-player-${version}-macos-source-of-mpv-and-ffmpeg.tar`));
 }
 
 /** Runs on the system it was built on and newer ones, so an older Ubuntu is the better place to build it. */
@@ -95,7 +96,7 @@ function checkPaths(program) {
 }
 
 function collectLicenses() {
-  const packages = [...rustPackages(), ...webPackages(), ...(MAC ? libraries() : [])];
+  const packages = [...rustPackages(), ...webPackages(), ...(MAC ? JSON.parse(readFileSync(join(runtime, 'licenses.json'), 'utf8')) : [])];
   const missing = packages.filter(({ texts }) => !texts.length).map(({ name }) => name);
   if (missing.length) throw new Error(`No license text for: ${missing.join(', ')}`);
   // Many packages have the same text; it is printed once, below all their names.
@@ -148,21 +149,6 @@ function webPackages() {
     const { name, version, license, homepage } = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'));
     return { name, version, license, source: homepage, texts: textsIn(path) };
   }).filter(({ name }) => name !== 'typescript'); // only named as a peer, for its types
-}
-
-/** What setup-mpv.mjs puts into the Mac app. Other systems have these texts elsewhere. */
-function libraries() {
-  const source = 'https://github.com/media-kit/libmpv-darwin-build/tree/v0.7.3';
-  return [
-    ['mpv', '0.36.0', 'LGPL-2.1-or-later', 'src-tauri/resources/mpv/LICENSE.LGPL.txt'],
-    ['FFmpeg', '6.0', 'LGPL-3.0-or-later', 'scripts/license-texts/lgpl-3.0.txt', 'LICENSE'],
-    ['Mbed TLS', '3.4.1', 'Apache-2.0', 'scripts/license-texts/apache-2.0.txt'],
-    ['libogg', '1.3.5', 'BSD-3-Clause', 'scripts/license-texts/libogg.txt'],
-    ['libvorbis', '1.3.7', 'BSD-3-Clause', 'scripts/license-texts/libvorbis.txt'],
-  ].map(([name, version, license, ...paths]) => ({
-    name, version, license, source,
-    texts: paths.every(path => existsSync(join(root, path))) ? paths.map(path => ({ name: 'license', text: readFileSync(join(root, path), 'utf8').trim() })) : [],
-  }));
 }
 
 /** The license texts in a folder; `deep` also looks at the C code that some packages bring along. */

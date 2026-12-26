@@ -869,10 +869,12 @@ mod tests {
     }
 
     fn runtime() -> AudioTools {
-        AudioTools::find(&[
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/ffmpeg")
-        ])
-        .unwrap()
+        let folder = if cfg!(target_os = "macos") {
+            "../../src-tauri/macos/runtime"
+        } else {
+            "../../src-tauri/resources/ffmpeg"
+        };
+        AudioTools::find(&[PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(folder)]).unwrap()
     }
     /// Three seconds of 440 Hz. Not every FFmpeg has a generator for it. Says
     /// whether this FFmpeg can write the format.

@@ -1,11 +1,12 @@
 # Third-party components
 
-The application is licensed under GPL-3.0-or-later. The following native runtime
-is supplied for local development and packaged with the Windows application.
+The application is licensed under GPL-3.0-or-later. The following native runtimes
+are supplied for local development and packaged with the application for Windows
+and for macOS. On Linux it uses the libmpv and FFmpeg of the system.
 Rust and frontend dependencies additionally retain their respective licenses,
 recorded in Cargo.lock/package-lock.json and the upstream packages.
 
-## libmpv / mpv
+## libmpv / mpv (Windows)
 
 - Upstream: https://github.com/mpv-player/mpv
 - Integration: dynamically loaded C client API, not a modified mpv source tree.
@@ -31,7 +32,7 @@ Before publishing a binary distribution, collect the complete dependency license
 inventory and corresponding source/build material for this exact native build.
 An upstream source link alone is not presented here as a complete source offer.
 
-## FFmpeg analysis and editing runtime
+## FFmpeg analysis and editing runtime (Windows)
 
 - Upstream: https://ffmpeg.org/
 - Pinned Windows x64 package: Gyan FFmpeg 9.0.2 essentials.
@@ -46,6 +47,25 @@ An upstream source link alone is not presented here as a complete source offer.
 This standalone executable supplies loudness analysis, waveforms, preview and
 edited-copy export. Playback continues to use the separate libmpv runtime.
 
+## libmpv and FFmpeg (macOS)
+
+`scripts/build-mpv.mjs` builds the library and the program `ffmpeg` from the
+sources of their makers, for sound only and without network code.
+
+- mpv 0.36.0: https://github.com/mpv-player/mpv/archive/refs/tags/v0.36.0.tar.gz
+- Archive SHA256: `29abc44f8ebee013bb2f9fe14d80b30db19b534c679056e4851ceadf5a5e8bf6`.
+- FFmpeg 6.1.7: https://ffmpeg.org/releases/ffmpeg-6.1.7.tar.xz
+- Archive SHA256: `bda602e66efa78163a8c6d3280b984f75e680d6fe4d521761fa8d72c816e2e08`.
+- License: LGPL-2.1-or-later, both. Nothing that needs the GPL is built in.
+- Changes: `scripts/mpv-sound-only.patch` takes the subtitles (libass) out of
+  mpv. FFmpeg is used as it is.
+- Source: every release for macOS has a file beside it with both archives, the
+  patch and the script.
+
+Some of their files come from others. What those ask for is printed in
+`THIRD-PARTY-LICENSES.txt`, which is in the app under `Contents/Resources/licenses`.
+This software is based in part on the work of the Independent JPEG Group.
+
 ## Rust components
 
 - libloading: ISC, https://github.com/nagisa/rust_libloading
@@ -55,7 +75,8 @@ edited-copy export. Playback continues to use the separate libmpv runtime.
 - WalkDir: MIT OR Unlicense, https://github.com/BurntSushi/walkdir
 - SHA-2: MIT OR Apache-2.0, https://github.com/RustCrypto/hashes
 - UUID: MIT OR Apache-2.0, https://github.com/uuid-rs/uuid
+- libc (macOS and Linux): MIT OR Apache-2.0, https://github.com/rust-lang/libc
 
-This file documents the native runtime and principal infrastructure components;
-it is not a substitute for the full dependency license inventory of a published
-release.
+This file documents the native runtimes and principal infrastructure components.
+The full list with all license texts comes with every release, in the folder
+`licenses` of the installed app.

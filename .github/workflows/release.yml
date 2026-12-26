@@ -46,8 +46,23 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Built from $sha" >> "$GITHUB_STEP_SUMMARY"
 
-  check:
+  # libmpv and ffmpeg for the Mac app. Built once, so that both kinds of Mac test the very files that are offered.
+  mac-libraries:
     needs: commit
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ needs.commit.outputs.sha }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: node scripts/build-mpv.mjs
+      # Packed, because a program that is uploaded on its own cannot be started afterwards.
+      - run: tar -cf runtime.tar -C src-tauri/macos runtime
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: mac-libraries, path: runtime.tar, if-no-files-found: error, retention-days: 1 }
+
+  check:
+    needs: [commit, mac-libraries]
     strategy:
       matrix:
         system: [windows-2025, macos-26, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
@@ -64,10 +79,10 @@ jobs:
           ./scripts/setup-mpv.ps1
           ./scripts/setup-ffmpeg.ps1
       - if: runner.os == 'macOS'
-        run: node scripts/setup-mpv.mjs
-      # Homebrew has no finished FFmpeg for Intel any more, so the tests that need it are left out there.
-      - if: matrix.system == 'macos-26'
-        run: brew install ffmpeg
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: mac-libraries }
+      - if: runner.os == 'macOS'
+        run: tar -xf runtime.tar -C src-tauri/macos
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -81,10 +96,10 @@ jobs:
       # The app's own code can only be compiled when the window's files are there.
       - run: npm run build
       # The ignored tests play and edit songs. The sound goes nowhere or into a file that is measured.
-      - run: cargo test --workspace --locked -- --include-ignored ${{ matrix.system == 'macos-15-intel' && '--skip native_audio_tools --skip native_replaygain' || '' }}
+      - run: cargo test --workspace --locked -- --include-ignored
 
   build:
-    needs: commit
+    needs: [commit, mac-libraries]
     strategy:
       matrix:
         system: >-
@@ -105,9 +120,12 @@ jobs:
           ./scripts/setup-mpv.ps1
           ./scripts/setup-ffmpeg.ps1
       - if: runner.os == 'macOS'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: mac-libraries }
+      - if: runner.os == 'macOS'
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          node scripts/setup-mpv.mjs
+          tar -xf runtime.tar -C src-tauri/macos
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libdbus-1-dev
       - run: npm ci
@@ -162,7 +180,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ needs.commit.outputs.sha }}", persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { path: files, merge-multiple: true }
+        with: { pattern: files-*, path: files, merge-multiple: true }
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

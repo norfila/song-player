@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb"],
+    "icon": ["icons/icon.png"],
+    "longDescription": "Plays the music on this computer: large libraries, several queues at once, playlists, an equalizer, even loudness for all songs and a look of your own. It needs no account and no internet connection.",
+    "resources": {
+      "resources/mpv/": null,
+      "resources/ffmpeg/": null
+    },
+    "fileAssociations": [
+      { "ext": ["mp3"], "mimeType": "audio/mpeg" },
+      { "ext": ["flac"], "mimeType": "audio/flac" },
+      { "ext": ["wav"], "mimeType": "audio/vnd.wave" },
+      { "ext": ["aiff"], "mimeType": "audio/x-aiff" },
+      { "ext": ["m4a"], "mimeType": "audio/mp4" },
+      { "ext": ["m4b"], "mimeType": "audio/x-m4b" },
+      { "ext": ["aac"], "mimeType": "audio/aac" },
+      { "ext": ["ogg"], "mimeType": "audio/ogg" },
+      { "ext": ["ogg"], "mimeType": "audio/x-vorbis+ogg" },
+      { "ext": ["ogg"], "mimeType": "audio/x-flac+ogg" },
+      { "ext": ["opus"], "mimeType": "audio/x-opus+ogg" },
+      { "ext": ["wma"], "mimeType": "audio/x-ms-wma" },
+      { "ext": ["wv"], "mimeType": "audio/x-wavpack" },
+      { "ext": ["ape"], "mimeType": "audio/x-ape" },
+      { "ext": ["mpc"], "mimeType": "audio/x-musepack" },
+      { "ext": ["tta"], "mimeType": "audio/x-tta" },
+      { "ext": ["mka"], "mimeType": "audio/x-matroska" },
+      { "ext": ["m3u"], "mimeType": "audio/x-mpegurl" },
+      { "ext": ["m3u8"], "mimeType": "application/vnd.apple.mpegurl" }
+    ],
+    "linux": {
+      "deb": {
+        "section": "sound",
+        "depends": ["libmpv2", "ffmpeg", "libdbus-1-3"]
+      }
+    }
+  }
+}

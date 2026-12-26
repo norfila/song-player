@@ -2,6 +2,7 @@ import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import * as dialog from '@tauri-apps/plugin-dialog';
 import type { AppSnapshot, AudioDevice, DefaultAppStatus, ImportMode, Playback, PlayerCommand } from './types';
+import { isLinux } from '../platform';
 import { defaultGlobalSearch, DEFAULT_SHORTCUTS } from '../shortcuts';
 import { DEFAULT_APPEARANCE } from '../theme';
 import type { SettingsDocument, TransferSection } from '../settings-transfer';
@@ -25,8 +26,18 @@ async function onlyOne<T>(choose: () => Promise<T>): Promise<T | null> {
   try { return await choose(); }
   finally { choosing = false; }
 }
-const open = <T extends dialog.OpenDialogOptions>(options: T) => onlyOne(() => dialog.open(options));
-const save = (options: dialog.SaveDialogOptions) => onlyOne(() => dialog.save(options));
+/** The file dialogs of Linux tell upper from lower case: `mp3` would hide SONG.MP3, `[mM][pP]3` finds both. */
+const anyCase = (ending: string) => ending.replace(/[a-z]/g, letter => `[${letter}${letter.toUpperCase()}]`);
+const inAnyCase = <T extends dialog.OpenDialogOptions | dialog.SaveDialogOptions>(options: T): T => !isLinux ? options : {
+  ...options, filters: options.filters?.map(filter => ({ ...filter, extensions: filter.extensions.map(anyCase) })),
+};
+const open = <T extends dialog.OpenDialogOptions>(options: T) => onlyOne(() => dialog.open(inAnyCase(options)));
+const save = (options: dialog.SaveDialogOptions) => onlyOne(async () => {
+  const path = await dialog.save(inAnyCase(options));
+  const ending = `.${options.filters?.[0]?.extensions[0]}`;
+  // Linux also takes a name without its ending as it is. Asking again with the ending keeps the question about replacing a file.
+  return isLinux && path && !path.toLowerCase().endsWith(ending) ? dialog.save({ ...inAnyCase(options), defaultPath: path + ending }) : path;
+});
 
 function previewSnapshot(): AppSnapshot {
   return {

@@ -2,7 +2,7 @@
 //   node scripts/try-app.mjs <program>
 // It needs nobody to watch or listen: the sound goes nowhere, and the app gets an
 // empty data folder of its own. On Linux it also checks that the desktop is told
-// which song is playing.
+// which song is playing, and that the app quits properly while it plays.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,8 @@ const ENOUGH = SECONDS - 0.5;
 const folder = mkdtempSync(join(tmpdir(), 'song-player-try-'));
 const data = join(folder, 'data');
 const title = 'A silent song';
+/** What the desktop calls a program that plays music. */
+const PLAYER = 'org.mpris.MediaPlayer2';
 
 const sound = Buffer.alloc(44 + SECONDS * 88_200);
 sound.write('RIFF', 0);
@@ -40,18 +42,28 @@ database.prepare('INSERT INTO app_state VALUES (1, ?, 0)').run(JSON.stringify({ 
 const app = spawn(process.argv[2], [join(folder, `${title}.wav`)], { env: { ...process.env, SONG_PLAYER_DATA_DIR: data }, stdio: 'inherit' });
 let ended = null;
 app.on('error', error => { ended = error.message; });
-app.on('exit', code => { ended ??= `it ended by itself with ${code}`; });
+app.on('exit', (code, signal) => { ended ??= `it ended by itself with ${signal ?? code}`; });
 
 let heard = 0;
 let desktop = process.platform !== 'linux';
 for (let second = 0; second < 60 && ended === null && !(heard >= ENOUGH && desktop); second++) {
   await wait(1000);
-  desktop ||= shownByTheDesktop().includes(title);
+  desktop ||= askAsTheDesktop('org.freedesktop.DBus.Properties.Get', `${PLAYER}.Player`, 'Metadata').includes(title);
   try {
     heard = database.prepare('SELECT max(listened_seconds) AS seconds FROM listening_history').get().seconds ?? 0;
   } catch { /* The app has not made this table yet, or is writing. */ }
 }
-const problem = ended ?? (heard < ENOUGH ? `it played ${heard} of ${SECONDS} seconds` : desktop ? null : 'the desktop was not told about the song');
+let problem = ended ?? (heard < ENOUGH ? `it played ${heard} of ${SECONDS} seconds` : desktop ? null : 'the desktop was not told about the song');
+if (!problem && process.platform === 'linux') {
+  // Closing the window quits the app there, often in the middle of a song.
+  await wait(1000); // The song may not be quite over yet.
+  askAsTheDesktop(`${PLAYER}.Player.Play`);
+  await wait(1500);
+  askAsTheDesktop(`${PLAYER}.Quit`);
+  for (let tries = 0; tries < 50 && ended === null; tries++) await wait(200);
+  if (ended === null) problem = 'it did not quit when it was asked to';
+  else if (ended !== 'it ended by itself with 0') problem = `when it was asked to quit, ${ended}`;
+}
 app.kill();
 database.close();
 await wait(1000);
@@ -63,10 +75,10 @@ if (problem) {
 console.log(`The app played ${heard.toFixed(2)} of ${SECONDS} seconds.`);
 process.exit();
 
-function shownByTheDesktop() {
+function askAsTheDesktop(method, ...values) {
   try {
-    return execFileSync('gdbus', ['call', '--session', '--dest', 'org.mpris.MediaPlayer2.songplayer', '--object-path', '/org/mpris/MediaPlayer2',
-      '--method', 'org.freedesktop.DBus.Properties.Get', 'org.mpris.MediaPlayer2.Player', 'Metadata'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('gdbus', ['call', '--session', '--dest', `${PLAYER}.songplayer`, '--object-path', '/org/mpris/MediaPlayer2',
+      '--method', method, ...values], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return '';
   }

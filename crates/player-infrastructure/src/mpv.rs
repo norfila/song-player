@@ -561,10 +561,41 @@ mod tests {
         std::fs::write(path, wav).unwrap();
     }
 
+    /// For tests that must not share a program with others: starts this one again
+    /// with nothing but the given test and returns false, or returns true if this
+    /// is that second program.
+    #[cfg(unix)]
+    fn has_a_program_to_itself(test: &str) -> bool {
+        const SECOND: &str = "SONG_PLAYER_SECOND_TEST_PROGRAM";
+        if std::env::var_os(SECOND).is_some() {
+            return true;
+        }
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--include-ignored", "--nocapture"])
+            .arg(format!("mpv::tests::{test}"))
+            .env(SECOND, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stdout);
+        // A name that fits no test is a success as well, with nothing tested.
+        assert!(
+            output.status.success() && said.contains("1 passed"),
+            "{}\n{said}{}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+        false
+    }
+
     #[cfg(unix)]
     #[test]
     #[ignore = "requires the native libmpv runtime and the German number format"]
     fn libmpv_starts_in_a_language_with_a_decimal_comma() {
+        // The number format is that of the whole program, so libmpv would not
+        // start in another test either.
+        if !has_a_program_to_itself("libmpv_starts_in_a_language_with_a_decimal_comma") {
+            return;
+        }
         // SAFETY: Both names are constant, zero-terminated strings.
         let german = unsafe { libc::setlocale(libc::LC_NUMERIC, c"de_DE.UTF-8".as_ptr()) };
         assert!(!german.is_null(), "This system has no German number format");

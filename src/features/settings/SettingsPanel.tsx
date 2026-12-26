@@ -214,7 +214,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
         <div className="settings-current-category" hidden={terms.length > 0}>
           <div className="settings-category-intro">
             <h2 className="settings-category-heading" tabIndex={-1}><CategoryIcon size={22} aria-hidden="true" />{t(`settingsNav.categories.${category}`)}</h2>
-            <p className="settings-category-description">{t(`settingsNav.descriptions.${category}`)}</p>
+            <p className="settings-category-description">{t(`settingsNav.descriptions.${category}`, platform)}</p>
           </div>
           {category === 'general' && <SettingsSection title={t('settings.general')}>
             <div {...anchorProps('language')}>
@@ -229,7 +229,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
                 }} />
             </div>
             <div {...anchorProps('close-to-tray')}>
-              <div><label id="close-to-tray-label">{t('settings.closeToTray')}</label><p>{t('settings.closeToTrayDescription')}</p></div>
+              <div><label id="close-to-tray-label">{t('settings.closeToTray', platform)}</label><p>{t('settings.closeToTrayDescription', platform)}</p></div>
               <button role="switch" aria-checked={snapshot.settings.closeToTray} aria-labelledby="close-to-tray-label" className={`switch ${snapshot.settings.closeToTray ? 'enabled' : ''}`} disabled={!isDesktop} onClick={() => void command({ type: 'set_close_to_tray', enabled: !snapshot.settings.closeToTray })}><span /></button>
             </div>
             {defaultAppStatus?.supported && <div {...anchorProps('default-apps')}><div><label>{t('defaultApps.title')}</label><p>{t(defaultAppStatus.missingExtensions.length ? 'defaultApps.settingsDescription' : 'defaultApps.allAssigned')}</p></div><button className="button secondary" disabled={!isDesktop} onClick={() => void run(() => api.openDefaultAppsSettings())}>{t('defaultApps.openSettings')}</button></div>}

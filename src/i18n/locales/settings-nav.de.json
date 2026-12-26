@@ -20,6 +20,8 @@
     },
     "descriptions": {
       "general": "Sprache, Fensterverhalten und Windows-Integration.",
+      "general_mac": "Sprache und Fensterverhalten.",
+      "general_linux": "Sprache und Fensterverhalten.",
       "appearance": "Wähle ein Design oder gestalte Song Player nach deinen Wünschen.",
       "audio": "Audioausgabe und Lautstärke deiner Musik.",
       "library": "Verwalte die Musikordner deiner Bibliothek.",
@@ -52,6 +54,7 @@
       "seekbar": "fortschrittsleiste fortschritt wellenform visualisierung zeitleiste spulen seekbar",
       "language": "deutsch englisch sprache language übersetzung",
       "tray": "schließen fenster minimieren infobereich hintergrund tray",
+      "tray_mac": "schließen fenster hintergrund dock menüleiste tray",
       "defaultApps": "standard app dateityp dateizuordnung windows mp3 flac verknüpfung",
       "themes": "design theme hell dunkel gold weiß weiss dark light premium farbschema",
       "customize": "farbe akzent text hintergrund oberfläche button hover rand schatten anpassen individuell",

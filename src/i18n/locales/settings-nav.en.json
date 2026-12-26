@@ -20,6 +20,8 @@
     },
     "descriptions": {
       "general": "Language, window behavior and Windows integration.",
+      "general_mac": "Language and window behavior.",
+      "general_linux": "Language and window behavior.",
       "appearance": "Choose a theme or make Song Player your own.",
       "audio": "Audio output and the loudness of your music.",
       "library": "Manage the music folders in your library.",
@@ -52,6 +54,7 @@
       "seekbar": "seek bar progress waveform visualization visualizer timeline scrubber",
       "language": "german english language translation locale",
       "tray": "close window minimize notification area background tray",
+      "tray_mac": "close window background dock menu bar tray",
       "defaultApps": "default app file type association windows mp3 flac open with",
       "themes": "design theme light dark gold white premium color scheme",
       "customize": "color accent text background surface button hover border shadow customize custom",

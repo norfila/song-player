@@ -822,6 +822,19 @@ pub fn run() {
                     })
                     .unwrap_or(false);
                 if close_to_tray {
+                    // A window that is hidden in full screen leaves a black
+                    // screen behind on a Mac, so it goes back to its size first.
+                    #[cfg(target_os = "macos")]
+                    if window.is_fullscreen().unwrap_or(false) {
+                        api.prevent_close();
+                        let window = window.clone();
+                        std::thread::spawn(move || {
+                            let _ = window.set_fullscreen(false);
+                            std::thread::sleep(Duration::from_millis(1200));
+                            let _ = window.hide();
+                        });
+                        return;
+                    }
                     // Prevent destruction only after hiding succeeds, so a
                     // platform/tray failure cannot strand an invisible app.
                     if window.hide().is_ok() {
@@ -918,9 +931,15 @@ pub fn run() {
                     let _ = window.set_focus();
                 }
             });
-            tauri::tray::TrayIconBuilder::with_id("main")
-                .icon(app.default_window_icon().expect("bundled icon").clone())
-                .tooltip("Song Player")
+            let tray = tauri::tray::TrayIconBuilder::with_id("main");
+            // The menu bar of a Mac colors its icons itself.
+            #[cfg(target_os = "macos")]
+            let tray = tray
+                .icon(tauri::include_image!("icons/menu-bar.png"))
+                .icon_as_template(true);
+            #[cfg(not(target_os = "macos"))]
+            let tray = tray.icon(app.default_window_icon().expect("bundled icon").clone());
+            tray.tooltip("Song Player")
                 .on_tray_icon_event(|tray, event| {
                     if matches!(
                         event,
@@ -958,6 +977,9 @@ pub fn run() {
                 }
             }
         }
+        // A click on the icon in the Dock.
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Reopen { .. } => show_window(app),
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Opened { urls } => {
             external_files(

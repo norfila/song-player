@@ -54,9 +54,10 @@ def app_icon(size):
     return png(size, [(tuple(value * scale for value in box), paint) for box, paint in shapes])
 
 
-# 18 points high, for screens with two pixels to a point.
-menu_bar = [((x, 18 - height / 2, x + 4, 18 + height / 2, 2), (0, 0, 0)) for x, height in [(2, 10), (9, 20), (16, 30), (23, 20), (30, 10)]]
-(ICONS / "menu-bar.png").write_bytes(png(36, menu_bar))
+# 22 points high, for screens with two pixels to a point. Tauri draws every larger
+# picture at that height too, so the margin is what gives the bars their size.
+menu_bar = [((x, 22 - height / 2, x + 4, 22 + height / 2, 2), (0, 0, 0)) for x, height in [(6, 10), (13, 20), (20, 30), (27, 20), (34, 10)]]
+(ICONS / "menu-bar.png").write_bytes(png(44, menu_bar))
 
 pictures = {size: app_icon(size) for size in (32, 64, 128, 256, 512, 1024)}
 entries = b""

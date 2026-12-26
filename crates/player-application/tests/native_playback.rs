@@ -227,7 +227,7 @@ fn tick_for(service: &mut PlayerService, duration: Duration) {
 #[test]
 #[ignore = "requires the native libmpv runtime; uses null audio output"]
 fn real_service_plays_unicode_wavs_and_observes_repeat_pause_seek_and_restart() {
-    let files = TestAudioFiles::new();
+    let files = TestAudioFiles::lasting([6, 6]);
     let mut engine = MpvEngine::new(&[])
         .expect("Install the project libmpv runtime before running this ignored test");
     eprintln!("Testing PlayerService with {}", engine.version());
@@ -245,9 +245,10 @@ fn real_service_plays_unicode_wavs_and_observes_repeat_pause_seek_and_restart() 
     });
 
     service.dispatch(PlayerCommand::Pause).unwrap();
-    tick_for(&mut service, Duration::from_millis(50));
+    // mpv needs a moment to tell where it stopped.
+    tick_for(&mut service, Duration::from_millis(300));
     let paused_at = service.playback().position;
-    tick_for(&mut service, Duration::from_millis(150));
+    tick_for(&mut service, Duration::from_millis(500));
     assert_eq!(service.playback().status, "paused");
     assert!((service.playback().position - paused_at).abs() < 0.1);
     service
@@ -291,7 +292,7 @@ fn real_service_plays_unicode_wavs_and_observes_repeat_pause_seek_and_restart() 
         })
         .unwrap();
     service
-        .dispatch(PlayerCommand::Seek { position: 1.9 })
+        .dispatch(PlayerCommand::Seek { position: 5.9 })
         .unwrap();
     wait_until(&mut service, "natural Repeat One", |service| {
         current(service) == Some("native-1") && service.playback().position < 0.5
@@ -308,7 +309,7 @@ fn real_service_plays_unicode_wavs_and_observes_repeat_pause_seek_and_restart() 
         })
         .unwrap();
     service
-        .dispatch(PlayerCommand::Seek { position: 1.9 })
+        .dispatch(PlayerCommand::Seek { position: 5.9 })
         .unwrap();
     wait_until(&mut service, "Repeat All starts another pass", |service| {
         current(service) == Some("native-1") && service.playback().position > 0.1
@@ -319,13 +320,13 @@ fn real_service_plays_unicode_wavs_and_observes_repeat_pause_seek_and_restart() 
         })
         .unwrap();
     service
-        .dispatch(PlayerCommand::Seek { position: 1.9 })
+        .dispatch(PlayerCommand::Seek { position: 5.9 })
         .unwrap();
     wait_until(&mut service, "automatic second track", |service| {
         current(service) == Some("native-2") && service.playback().position > 0.1
     });
     service
-        .dispatch(PlayerCommand::Seek { position: 1.9 })
+        .dispatch(PlayerCommand::Seek { position: 5.9 })
         .unwrap();
     wait_until(&mut service, "natural queue end", |service| {
         service.playback().status == "stopped"

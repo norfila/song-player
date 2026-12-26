@@ -30,7 +30,19 @@ pub struct ScanResult {
     pub folders: Vec<String>,
 }
 
+/// A Mac puts "._Song.mp3" beside "Song.mp3" on a USB disk. It holds what the disk
+/// itself cannot store about the song, and no sound. On Windows it counts as a song.
+fn is_mac_companion(path: &Path) -> bool {
+    !cfg!(windows)
+        && path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with("._"))
+}
+
 pub fn is_audio_path(path: &Path) -> bool {
+    if is_mac_companion(path) {
+        return false;
+    }
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
@@ -392,6 +404,24 @@ mod tests {
         assert_eq!(first.tracks[0].channels, Some(1));
         assert!((first.tracks[0].duration - 1.0).abs() < 0.01);
         assert_eq!(first.tracks[0].title, "Über 🎵");
+    }
+
+    #[test]
+    fn what_a_mac_puts_beside_a_song_is_no_song() {
+        let directory = tempfile::tempdir().unwrap();
+        let song = directory.path().join("Song.wav");
+        let companion = directory.path().join("._Song.wav");
+        wav_file(&song);
+        fs::write(&companion, [0x00, 0x05, 0x16, 0x07, 0x00, 0x02, 0x00, 0x00]).unwrap();
+        let paths = [directory.path(), &companion].map(|path| path.to_string_lossy().into_owned());
+        let scan = scan_paths(&paths, true, &directory.path().join("covers")).unwrap();
+        let titles: Vec<_> = scan.tracks.iter().map(|track| &track.title).collect();
+        if cfg!(windows) {
+            assert_eq!(titles, ["._Song", "Song"]);
+        } else {
+            assert_eq!(titles, ["Song"]);
+        }
+        assert!(is_audio_path(Path::new("Artist/.. Baby One More.mp3")));
     }
 
     #[test]

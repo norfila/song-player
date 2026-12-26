@@ -289,6 +289,7 @@
     "export_error": "The playlist could not be exported.",
     "internal_error": "An unexpected error occurred. Please try again.",
     "invalid_input": "Please check your input.",
+    "folder_unreadable": "The folder could not be read. Check whether Song Player is allowed to open it.",
     "no_audio_files": "No supported audio files were found in this selection.",
     "empty_selection": "Select a track first.",
     "desktop_error": "Could not open Windows Settings.",

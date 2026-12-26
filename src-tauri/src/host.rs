@@ -433,7 +433,27 @@ fn import_files(
             .unwrap_or_default();
         player.dispatch(PlayerCommand::NewSession { name })?;
     }
-    let result = player.ingest(scan.tracks, scan.folders, mode, scan.warnings);
+    // Without this the user would take a folder that is only locked for an empty one.
+    let locked = scan
+        .folders
+        .iter()
+        .find(|folder| scan.unreadable.contains(folder))
+        .map(|folder| AppError::new("folder_unreadable", folder));
+    let result = player.ingest_scan(
+        scan.tracks,
+        scan.folders,
+        &scan.unreadable,
+        mode,
+        scan.warnings,
+    );
+    let result = match (result, locked) {
+        (Err(error), Some(locked)) if error.code == "no_audio_files" => Err(locked),
+        (Ok(()), Some(locked)) if mode == "library" => {
+            let _ = app.emit("player://error", locked);
+            Ok(())
+        }
+        (result, _) => result,
+    };
     let snapshot = player.snapshot();
     let external_launch = if result.is_ok() && !explicit_files.is_empty() {
         let mut folders = vec![];

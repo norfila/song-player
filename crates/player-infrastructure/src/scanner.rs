@@ -28,6 +28,8 @@ pub struct ScanResult {
     pub warnings: Vec<String>,
     /// Explicitly selected roots, suitable for a later rescan/file watcher.
     pub folders: Vec<String>,
+    /// Folders in there that could not be read, so nobody knows which songs they hold.
+    pub unreadable: Vec<String>,
 }
 
 /// A Mac puts "._Song.mp3" beside "Song.mp3" on a USB disk. It holds what the disk
@@ -106,7 +108,7 @@ pub fn scan_paths(
         if input.is_dir() {
             let root = readable_absolute(input)?;
             if !result.folders.contains(&root) {
-                result.folders.push(root);
+                result.folders.push(root.clone());
             }
             let depth = if recursive { usize::MAX } else { 1 };
             for entry in WalkDir::new(input)
@@ -119,7 +121,22 @@ pub fn scan_paths(
                         add_track(entry.path(), cover_dir, added_at, &mut seen, &mut result);
                     }
                     Ok(_) => {}
-                    Err(error) => result.warnings.push(error.to_string()),
+                    Err(error) => {
+                        // Something deleted during the scan is gone, not unreadable.
+                        let gone = error
+                            .io_error()
+                            .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+                        if !gone {
+                            result.unreadable.push(error.path().map_or_else(
+                                || root.clone(),
+                                |path| {
+                                    readable_absolute(path)
+                                        .unwrap_or_else(|_| path.to_string_lossy().into_owned())
+                                },
+                            ));
+                        }
+                        result.warnings.push(error.to_string());
+                    }
                 }
             }
         } else if input.is_file() && is_audio_path(input) {
@@ -442,6 +459,33 @@ mod tests {
         assert_eq!(shallow.warnings.len(), 1);
         let recursive = scan_paths(&roots, true, &directory.path().join("covers")).unwrap();
         assert_eq!(recursive.tracks.len(), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn folders_that_cannot_be_read_are_named() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let locked = directory.path().join("Locked");
+        fs::create_dir(&locked).unwrap();
+        wav_file(&directory.path().join("Open.wav"));
+        wav_file(&locked.join("Inside.wav"));
+        let scan = |folder: &Path| {
+            let roots = [folder.to_string_lossy().into_owned()];
+            fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+            let result = scan_paths(&roots, true, &directory.path().join("covers"));
+            fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+            result.unwrap()
+        };
+        let name = readable_absolute(&locked).unwrap();
+        let whole = scan(directory.path());
+        assert_eq!(whole.tracks.len(), 1);
+        assert_eq!(whole.unreadable, [name.clone()]);
+        assert_eq!(whole.warnings.len(), 1);
+        let only = scan(&locked);
+        assert!(only.tracks.is_empty());
+        assert_eq!(only.unreadable, only.folders);
+        assert_eq!(only.folders, [name]);
     }
 
     #[test]

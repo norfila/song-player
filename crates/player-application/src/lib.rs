@@ -1552,8 +1552,20 @@ impl PlayerService {
     }
     pub fn ingest(
         &mut self,
+        tracks: Vec<Track>,
+        folders: Vec<String>,
+        mode: &str,
+        warnings: Vec<String>,
+    ) -> AppResult<()> {
+        self.ingest_scan(tracks, folders, &[], mode, warnings)
+    }
+    /// `unreadable` are folders the scan could not look into. Their songs stay in
+    /// the library, because not being found does not mean that they are gone.
+    pub fn ingest_scan(
+        &mut self,
         mut tracks: Vec<Track>,
         folders: Vec<String>,
+        unreadable: &[String],
         mode: &str,
         warnings: Vec<String>,
     ) -> AppResult<()> {
@@ -1634,6 +1646,9 @@ impl PlayerService {
                             .iter()
                             .any(|folder| path_within(&track.path, folder))
                             || scanned_ids.contains(&track.id)
+                            || unreadable
+                                .iter()
+                                .any(|folder| path_within(&track.path, folder))
                     })
                     .map(|track| track.id.clone())
                     .collect();

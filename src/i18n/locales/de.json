@@ -289,6 +289,7 @@
     "export_error": "Die Wiedergabeliste konnte nicht exportiert werden.",
     "internal_error": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
     "invalid_input": "Bitte überprüfe deine Eingabe.",
+    "folder_unreadable": "Der Ordner konnte nicht gelesen werden. Prüfe, ob Song Player darauf zugreifen darf.",
     "no_audio_files": "In dieser Auswahl wurden keine unterstützten Audiodateien gefunden.",
     "empty_selection": "Wähle zuerst einen Titel aus.",
     "desktop_error": "Die Windows-Einstellungen konnten nicht geöffnet werden.",

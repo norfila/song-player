@@ -1477,6 +1477,56 @@ fn removed_subfolder_stays_removed_on_rescan_until_added_again() {
 }
 
 #[test]
+fn songs_in_a_folder_that_cannot_be_read_stay_in_the_library() {
+    let (mut service, _) = create(MemoryStore::default());
+    let songs = || {
+        vec![
+            track_at("a", "/music/a.flac"),
+            track_at("b", "/music/locked/b.flac"),
+            track_at("c", "/music/locked too/c.flac"),
+        ]
+    };
+    let folders = || vec!["/music".to_owned()];
+    service
+        .ingest(songs(), folders(), "library", vec![])
+        .unwrap();
+
+    // One folder is locked, and a song beside it was deleted.
+    service
+        .ingest_scan(
+            vec![songs().remove(2)],
+            folders(),
+            &["/music/locked".into()],
+            "rescan",
+            vec![],
+        )
+        .unwrap();
+    assert_eq!(
+        library_ids(&service),
+        ["b", "c"].into_iter().map(String::from).collect()
+    );
+
+    // Now all of it is locked.
+    service
+        .ingest_scan(vec![], folders(), &folders(), "library", vec![])
+        .unwrap();
+    assert_eq!(
+        library_ids(&service),
+        ["b", "c"].into_iter().map(String::from).collect()
+    );
+    assert_eq!(service.state.library_folders, folders());
+
+    // It can be read again, and the song in it is really gone.
+    service
+        .ingest(vec![songs().remove(2)], folders(), "rescan", vec![])
+        .unwrap();
+    assert_eq!(
+        library_ids(&service),
+        ["c"].into_iter().map(String::from).collect()
+    );
+}
+
+#[test]
 fn rescan_does_not_restore_a_folder_removed_during_the_scan() {
     let (mut service, _) = create(MemoryStore::default());
     service

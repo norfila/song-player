@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, adaptShortcuts, defaultGlobalSearch, findShortcutAction, formatShortcut, menuAccelerator, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, defaultGlobalSearch, findShortcutAction, formatShortcut, menuAccelerator, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
 
 const key = (code, modifiers = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...modifiers });
 
@@ -95,13 +95,13 @@ test('on a Mac, what the system and its menus use cannot be assigned', () => {
 
 test('shortcuts from Windows become usable on a Mac and stay as they are elsewhere', () => {
   const windows = { ...DEFAULT_SHORTCUTS, playPause: 'Ctrl+KeyM', next: 'Ctrl+KeyE' };
-  const mac = adaptShortcuts(windows, true);
+  const mac = resolveShortcuts(windows, true);
   assert.equal(mac.toggleQueue, 'Ctrl+Alt+KeyU');
   assert.equal(mac.playPause, 'Space');
   assert.equal(mac.next, 'Ctrl+KeyE');
   assert.deepEqual(validateShortcuts(mac, true), []);
-  assert.equal(adaptShortcuts({ ...windows, next: 'Ctrl+Alt+KeyU' }, true).toggleQueue, '');
-  assert.deepEqual(adaptShortcuts(windows), windows);
+  assert.equal(resolveShortcuts({ ...windows, next: 'Ctrl+Alt+KeyU' }, true).toggleQueue, '');
+  assert.deepEqual(resolveShortcuts(windows), windows);
 });
 
 test('the menu bar of a Mac gets only keys that no text field needs', () => {

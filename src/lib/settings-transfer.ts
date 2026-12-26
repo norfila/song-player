@@ -1,7 +1,7 @@
 import { validateAppearance } from './theme.ts';
 import type { AppearanceSettings } from './theme.ts';
 import { isMac } from './platform.ts';
-import { adaptShortcuts, defaultGlobalSearch, resolveShortcuts, SHORTCUT_ACTIONS, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
+import { defaultGlobalSearch, resolveShortcuts, SHORTCUT_ACTIONS, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
 import type { EqualizerSettings, GainGrouping, GlobalSearchSettings, StatisticsSettings } from './backend/expansion-types';
 
 export const TRANSFER_SECTIONS = ['general', 'appearance', 'audio', 'shortcuts', 'layout', 'device', 'library'] as const;
@@ -53,7 +53,7 @@ export function parseSettingsDocument(value: unknown, mac = isMac): SettingsDocu
   if (sections.shortcuts !== undefined) {
     const item = sections.shortcuts;
     if (!object(item) || !keysOnly(item, [...SHORTCUT_ACTIONS, 'fullscreen']) || Object.values(item).some(binding => typeof binding !== 'string')) return invalid();
-    const shortcuts = adaptShortcuts(resolveShortcuts(item as Record<string, string>, mac), mac);
+    const shortcuts = resolveShortcuts(item as Record<string, string>, mac);
     if (validateShortcuts(shortcuts, mac).length) return invalid();
     sections.shortcuts = shortcuts;
   }

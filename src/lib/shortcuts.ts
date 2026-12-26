@@ -58,7 +58,7 @@ export interface ShortcutError {
 /** Missing keys use defaults, while an explicit empty value disables an action. */
 export function resolveShortcuts(saved?: Record<string, string> | null, mac = isMac): Shortcuts {
   const defaults = defaultShortcuts(mac);
-  return Object.fromEntries(SHORTCUT_ACTIONS.map(action => [action, saved?.[action] ?? defaults[action]])) as Shortcuts;
+  return adaptShortcuts(Object.fromEntries(SHORTCUT_ACTIONS.map(action => [action, saved?.[action] ?? defaults[action]])) as Shortcuts, mac);
 }
 
 export function shortcutFromEvent(event: ShortcutKeyEvent, mac = isMac): string | null {
@@ -85,8 +85,8 @@ export function validGlobalSearch(binding: string, mac = isMac): boolean {
   return (mac ? /^(Ctrl\+|Alt\+(Shift\+)?(F\d|Arrow|Space|Enter|Home|End|Page))/ : /^(Ctrl|Alt)\+/).test(binding);
 }
 
-/** A file from Windows or Linux may hold shortcuts that a Mac needs itself. They become the Mac's own, or none if that is in use. */
-export function adaptShortcuts(shortcuts: Shortcuts, mac = isMac): Shortcuts {
+/** Settings from Windows or Linux may hold shortcuts that a Mac needs itself. They become the Mac's own, or none if that is in use. */
+function adaptShortcuts(shortcuts: Shortcuts, mac: boolean): Shortcuts {
   const adapted = { ...shortcuts };
   for (const action of SHORTCUT_ACTIONS) {
     if (!mac || !RESERVED_ON_MAC.has(adapted[action])) continue;

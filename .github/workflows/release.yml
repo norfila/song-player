@@ -64,6 +64,7 @@ jobs:
   check:
     needs: [commit, mac-libraries]
     strategy:
+      fail-fast: false # So that one system that fails does not hide what the others say.
       matrix:
         system: [windows-2025, macos-26, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.system }}
@@ -89,6 +90,8 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libdbus-1-dev libmpv2 ffmpeg
           # For the test that starts libmpv in a language with a decimal comma.
           sudo locale-gen de_DE.UTF-8
+          # A program that crashes leaves its memory in a file that is named after it.
+          sudo sysctl kernel.core_pattern="|/usr/bin/dd of=$PWD/crash.%p.%E"
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:ui
@@ -97,6 +100,14 @@ jobs:
       - run: npm run build
       # The ignored tests play and edit songs. The sound goes nowhere or into a file that is measured.
       - run: cargo test --workspace --locked -- --include-ignored
+      # After a crash on Linux: was libmpv still loaded, and what was each thread doing?
+      - if: failure() && hashFiles('crash.*')
+        run: |
+          sudo apt-get install -y gdb
+          for crash in crash.*; do
+            program=$(tr '!' / <<< "${crash#crash.*.}")
+            gdb -batch -ex 'info sharedlibrary mpv' -ex 'thread apply all backtrace' "$program" "$crash"
+          done
 
   build:
     needs: [commit, mac-libraries]

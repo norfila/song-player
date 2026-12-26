@@ -6,6 +6,7 @@ use player_application::{
 };
 use player_domain::{RepeatMode, Track};
 use player_infrastructure::{EngineEvent, MpvEngine};
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -72,31 +73,45 @@ impl StateStore for MemoryStore {
 struct TestAudioFiles {
     directory: PathBuf,
     paths: Vec<PathBuf>,
+    seconds: [u32; 2],
 }
 impl TestAudioFiles {
     fn new() -> Self {
+        Self::lasting([2, 2])
+    }
+    /// Two songs of so many seconds. A test that waits for a song to repeat needs
+    /// a long one: the app recognises that by a jump from the last quarter to the
+    /// first, and mpv tells no new position in about the last half second.
+    fn lasting(seconds: [u32; 2]) -> Self {
+        SEEN.set(Seen::default());
         let directory =
             std::env::temp_dir().join(format!("SongPlayer-service-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&directory).unwrap();
         let paths = ["Erster – Grüße 🎵.wav", "Zweiter – 日本語.wav"]
             .into_iter()
-            .map(|name| {
+            .zip(seconds)
+            .map(|(name, seconds)| {
                 let path = directory.join(name);
-                write_wav(&path, 2);
+                write_wav(&path, seconds);
                 path
             })
             .collect();
-        Self { directory, paths }
+        Self {
+            directory,
+            paths,
+            seconds,
+        }
     }
     fn tracks(&self) -> Vec<Track> {
         self.paths
             .iter()
+            .zip(self.seconds)
             .enumerate()
-            .map(|(index, path)| Track {
+            .map(|(index, (path, seconds))| Track {
                 id: format!("native-{}", index + 1),
                 path: path.to_string_lossy().into_owned(),
                 title: path.file_name().unwrap().to_string_lossy().into_owned(),
-                duration: 2.,
+                duration: seconds.into(),
                 track_number: Some(index as u32 + 1),
                 ..Track::default()
             })
@@ -105,6 +120,16 @@ impl TestAudioFiles {
 }
 impl Drop for TestAudioFiles {
     fn drop(&mut self) {
+        if std::thread::panicking() {
+            let seen = SEEN.get();
+            eprintln!(
+                "Longest pause between two looks at the player: {:.2?}",
+                seen.longest_pause
+            );
+            if let Some((from, to)) = seen.went_back {
+                eprintln!("Its position last went back from {from:.2} to {to:.2} s");
+            }
+        }
         for path in &self.paths {
             let _ = std::fs::remove_file(path);
         }
@@ -145,14 +170,37 @@ fn current(service: &PlayerService) -> Option<&str> {
         .map(|entry| entry.track.id.as_str())
 }
 
+/// What a test saw of the player. A failure names it, because a computer that
+/// is too slow looks like a fault of the app.
+#[derive(Clone, Copy, Default)]
+struct Seen {
+    last: Option<(Instant, f64)>,
+    longest_pause: Duration,
+    went_back: Option<(f64, f64)>,
+}
+thread_local!(static SEEN: Cell<Seen> = Cell::default());
+
+fn look(service: &mut PlayerService) {
+    service.tick();
+    let (now, position) = (Instant::now(), service.playback().position);
+    let mut seen = SEEN.get();
+    if let Some((before, from)) = seen.last.replace((now, position)) {
+        seen.longest_pause = seen.longest_pause.max(now - before);
+        if position < from {
+            seen.went_back = Some((from, position));
+        }
+    }
+    SEEN.set(seen);
+}
+
 fn wait_until(
     service: &mut PlayerService,
     label: &str,
     predicate: impl Fn(&PlayerService) -> bool,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(6);
+    let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
-        service.tick();
+        look(service);
         if predicate(service) {
             return;
         }
@@ -171,7 +219,7 @@ fn wait_until(
 fn tick_for(service: &mut PlayerService, duration: Duration) {
     let deadline = Instant::now() + duration;
     while Instant::now() < deadline {
-        service.tick();
+        look(service);
         std::thread::sleep(Duration::from_millis(10));
     }
 }
@@ -544,7 +592,7 @@ fn native_listening_counts_actual_audio_but_not_pause_or_seek_and_records_replay
             Ok(self.history.values().cloned().collect())
         }
     }
-    let files = TestAudioFiles::new();
+    let files = TestAudioFiles::lasting([6, 2]);
     let mut native = MpvEngine::new(&[]).unwrap();
     native.set_property("ao", "null").unwrap();
     let audio = NativeAudio(Arc::new(Mutex::new(native)));
@@ -569,7 +617,7 @@ fn native_listening_counts_actual_audio_but_not_pause_or_seek_and_records_replay
         .ingest(vec![files.tracks().remove(0)], vec![], "play", vec![])
         .unwrap();
     wait_until(&mut service, "enough audio for one play", |s| {
-        s.playback().position > 0.4
+        s.playback().position > 2.
     });
     service.dispatch(PlayerCommand::Pause).unwrap();
     let before = service.statistics(None, None).unwrap();
@@ -587,17 +635,17 @@ fn native_listening_counts_actual_audio_but_not_pause_or_seek_and_records_replay
     let paused = service.statistics(None, None).unwrap();
     assert!((paused.listened_seconds - before.listened_seconds).abs() < 0.06);
     service
-        .dispatch(PlayerCommand::Seek { position: 1.8 })
+        .dispatch(PlayerCommand::Seek { position: 5.8 })
         .unwrap();
     tick_for(&mut service, Duration::from_millis(80));
-    assert!(service.statistics(None, None).unwrap().listened_seconds < 0.8);
+    assert!(service.statistics(None, None).unwrap().listened_seconds < 4.);
     service.dispatch(PlayerCommand::Play).unwrap();
     wait_until(&mut service, "first pass completed", |s| {
         s.playback().status == "stopped"
     });
     let first = service.statistics(None, None).unwrap();
     assert_eq!(first.plays, 1);
-    assert!(first.listened_seconds < 1.);
+    assert!(first.listened_seconds < 4.);
     assert_eq!(
         service.export_history().unwrap()["events"]
             .as_array()
@@ -608,7 +656,7 @@ fn native_listening_counts_actual_audio_but_not_pause_or_seek_and_records_replay
     );
     service.dispatch(PlayerCommand::Play).unwrap();
     wait_until(&mut service, "replayed audio", |s| {
-        s.playback().position > 0.4
+        s.playback().position > 2.
     });
     service.dispatch(PlayerCommand::Pause).unwrap();
     assert_eq!(service.statistics(None, None).unwrap().plays, 2);
@@ -730,7 +778,7 @@ fn native_full_listens_count_at_automatic_track_transition_and_repeat_one_bounda
             Ok(self.0.values().cloned().collect())
         }
     }
-    let files = TestAudioFiles::new();
+    let files = TestAudioFiles::lasting([2, 6]);
     let mut native = MpvEngine::new(&[]).unwrap();
     native.set_property("ao", "null").unwrap();
     let audio = NativeAudio(Arc::new(Mutex::new(native)));
@@ -761,8 +809,11 @@ fn native_full_listens_count_at_automatic_track_transition_and_repeat_one_bounda
             mode: RepeatMode::One,
         })
         .unwrap();
+    wait_until(&mut service, "second half of the repeated track", |s| {
+        s.playback().position > 3.
+    });
     wait_until(&mut service, "repeat one wrapped to start", |s| {
-        s.playback().position < 0.2
+        s.playback().position < 1.5
     });
     assert_eq!(
         service.statistics(None, None).unwrap().plays,

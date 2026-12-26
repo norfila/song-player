@@ -492,6 +492,7 @@ unsafe fn node_map_string(node: &MpvNode, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_sounds;
     use std::time::{Duration, Instant};
 
     #[test]
@@ -596,6 +597,47 @@ mod tests {
         }
         assert_eq!(tracks.as_deref(), Some("1"), "Only the sound is a track");
         assert_eq!(end.as_deref(), Some("eof"));
+    }
+
+    #[test]
+    #[ignore = "requires the native libmpv runtime; writes files, not to speakers"]
+    fn native_engine_plays_every_kind_of_song_the_app_offers() {
+        let directory = tempfile::tempdir().unwrap();
+        let output = directory.path().join("heard.wav");
+        for song in test_sounds::all() {
+            let mut engine = MpvEngine::new(&[]).unwrap();
+            for (name, value) in [
+                ("ao", "pcm"),
+                ("ao-pcm-file", output.to_str().unwrap()),
+                ("audio-samplerate", "44100"),
+                ("audio-channels", "mono"),
+                ("audio-format", "s16"),
+            ] {
+                engine.set_property(name, value).unwrap();
+            }
+            let path = song.to_str().unwrap();
+            engine.command(&["loadfile", path, "replace"]).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                assert!(Instant::now() < deadline, "{path} did not end");
+                match engine.poll_event() {
+                    Some(EngineEvent::Ended { error, .. }) => {
+                        assert_eq!(error, None, "{path}");
+                        break;
+                    }
+                    Some(_) => {}
+                    None => std::thread::sleep(Duration::from_millis(5)),
+                }
+            }
+            drop(engine);
+            let heard = std::fs::read(&output).unwrap();
+            let start = heard.windows(4).position(|name| name == b"data").unwrap() + 8;
+            if test_sounds::is_silent(&song) {
+                assert!(heard.len() > start + 80_000, "{path} is too short");
+            } else {
+                test_sounds::assert_note(&heard[start..], &song);
+            }
+        }
     }
 
     #[test]

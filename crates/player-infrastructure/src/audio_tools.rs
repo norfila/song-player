@@ -109,6 +109,20 @@ fn stop(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
 }
+/// FFmpeg reads xHE-AAC itself only from version 7.1 on, and the Mac app has an
+/// older one. If it refuses a song for that, macOS decodes it instead.
+fn with_decoder<T>(
+    mut attempt: impl FnMut(&[&str]) -> Result<T, InfraError>,
+) -> Result<T, InfraError> {
+    match attempt(&[]) {
+        Err(error)
+            if cfg!(target_os = "macos") && error.detail.contains("Audio object type 42") =>
+        {
+            attempt(&["-c:a", "aac_at"])
+        }
+        result => result,
+    }
+}
 
 /// Where FFmpeg is looked for, in this order. Windows only takes the pinned copy
 /// that comes with the app.
@@ -298,10 +312,11 @@ impl AudioTools {
             .sum::<f64>();
         let mut decoded = 0_u64;
         let result = (|| -> Result<(), InfraError> {
-            for (input, _) in inputs {
+            let mut add = |input: &Path, reader: &[&str]| -> Result<(), InfraError> {
                 check_cancel(cancel)?;
                 let mut decoder = self
                     .command()
+                    .args(reader)
                     .arg("-i")
                     .arg(input)
                     .args([
@@ -338,6 +353,10 @@ impl AudioTools {
                 if !status.success() {
                     return Err(InfraError::new("audio_processing", log));
                 }
+                Ok(())
+            };
+            for (input, _) in inputs {
+                with_decoder(|reader| add(input, reader))?;
             }
             Ok(())
         })();
@@ -435,8 +454,7 @@ impl AudioTools {
         };
         let temporary = sibling(output)?;
         let filter = selection_filter(start, end, remove, duration);
-        let mut args = vec![
-            "-y".into(),
+        let mut args: Vec<String> = vec![
             "-i".into(),
             input.to_string_lossy().into_owned(),
             "-filter_complex".into(),
@@ -468,12 +486,13 @@ impl AudioTools {
         } else {
             end - start
         };
-        self.run(
-            &args,
-            limit.map_or(length, |l| length.min(l)),
-            cancel,
-            &mut progress,
-        )?;
+        with_decoder(|reader| {
+            let mut all = vec!["-y".to_owned()];
+            all.extend(reader.iter().map(|&arg| arg.to_owned()));
+            all.extend_from_slice(&args);
+            let length = limit.map_or(length, |l| length.min(l));
+            self.run(&all, length, cancel, &mut progress)
+        })?;
         check_cancel(cancel)?;
         // Recheck after processing: symlinks and aliases must never replace the
         // source. Publish only a complete, durable sibling on the same volume.
@@ -493,8 +512,17 @@ impl AudioTools {
                 "Waveform requires an audio duration of at most 12 hours",
             ));
         }
+        with_decoder(|reader| self.read_waveform(input, duration, reader))
+    }
+    fn read_waveform(
+        &self,
+        input: &Path,
+        duration: f64,
+        reader: &[&str],
+    ) -> Result<Vec<f64>, InfraError> {
         let mut child = self
             .command()
+            .args(reader)
             .arg("-i")
             .arg(input)
             .args([
@@ -746,6 +774,7 @@ pub fn write_gain_tags(path: &Path, result: GainResult, album: bool) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_sounds;
     #[test]
     fn parses_only_finite_complete_scanner_results() {
         let value = parse_replaygain(
@@ -862,29 +891,6 @@ mod tests {
             .unwrap()
             .success()
     }
-    /// About three seconds of a tone near 440 Hz as MP3, for an FFmpeg that can
-    /// only read this format: every frame sets one of its 576 frequencies.
-    fn mp3_tone() -> Vec<u8> {
-        let mut bits = String::from("11111111111110111001000011000000");
-        bits.push_str(&"0".repeat(18));
-        for _ in 0..2 {
-            // Length, six pairs of values, loudness, then all three regions with
-            // table 1, in which "1" is a pair of zeros and "0010" a zero and a one.
-            bits.push_str(&format!("{:012b}{:09b}{:08b}{:05b}", 9, 6, 200, 0));
-            bits.push_str(&format!("{:05b}{:05b}{:05b}{:010b}", 1, 1, 1, 0));
-        }
-        bits.push_str(&"111110010".repeat(2));
-        let mut frame: Vec<u8> = bits
-            .as_bytes()
-            .chunks(8)
-            .map(|byte| {
-                let byte = std::str::from_utf8(byte).unwrap();
-                u8::from_str_radix(&format!("{byte:0<8}"), 2).unwrap()
-            })
-            .collect();
-        frame.resize(144 * 128_000 / 44_100, 0);
-        frame.repeat(115)
-    }
     fn audio_digest(tool: &AudioTools, path: &Path) -> Vec<u8> {
         let output = tool
             .command()
@@ -904,7 +910,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let directory = tempfile::tempdir().unwrap();
         let song = directory.path().join("Song.mp3");
-        fs::write(&song, mp3_tone()).unwrap();
+        fs::copy(test_sounds::folder().join("tone.mp3"), &song).unwrap();
         fs::set_permissions(&song, fs::Permissions::from_mode(0o640)).unwrap();
         #[cfg(target_os = "macos")]
         let created = {
@@ -1019,21 +1025,70 @@ mod tests {
 
     #[test]
     #[ignore = "requires FFmpeg, on Windows the bundled one"]
+    fn native_audio_tools_read_every_kind_of_song_the_app_offers() {
+        let tool = runtime();
+        let directory = tempfile::tempdir().unwrap();
+        let cancel = AtomicBool::new(false);
+        for song in test_sounds::all() {
+            let silent = test_sounds::is_silent(&song);
+            let gain = tool.analyze(&[(song.clone(), 0.5)], &cancel, |_| {});
+            let gain = gain.unwrap_or_else(|error| panic!("{}: {error:?}", song.display()));
+            assert_eq!(gain.peak < 0.1, silent, "{}: {gain:?}", song.display());
+            let waveform = tool.waveform(&song, 0.5).unwrap();
+            assert_eq!(waveform.iter().all(|peak| *peak == 0.0), silent);
+            let part = directory.path().join("part.wav");
+            tool.export_selection(&song, &part, 0.1, 0.3, false, 0.5, &cancel, |_| {})
+                .unwrap();
+            let length = lofty::read_from_path(&part).unwrap();
+            let length = length.properties().duration().as_secs_f64();
+            assert!((length - 0.2).abs() < 0.002, "{length}");
+            if !silent {
+                let sound = tool
+                    .command()
+                    .arg("-i")
+                    .arg(&song)
+                    .args(["-ac", "1", "-ar", "44100", "-f", "s16le", "pipe:1"])
+                    .output()
+                    .unwrap();
+                test_sounds::assert_note(&sound.stdout, &song);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires FFmpeg, on Windows the bundled one"]
+    fn native_audio_tools_accept_every_kind_of_picture_a_playlist_can_have() {
+        let tool = runtime();
+        let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/pictures");
+        for name in ["small.png", "small.jpg", "lossless.webp", "lossy.webp"] {
+            let checked = tool.validate_image(&folder.join(name));
+            assert!(checked.is_ok(), "{name}: {checked:?}");
+        }
+        let directory = tempfile::tempdir().unwrap();
+        for ending in ["png", "jpg", "webp"] {
+            let fake = directory.path().join(format!("no picture.{ending}"));
+            fs::write(&fake, "only words").unwrap();
+            assert!(tool.validate_image(&fake).is_err(), "{ending}");
+        }
+    }
+
+    #[test]
+    #[ignore = "requires FFmpeg, on Windows the bundled one"]
     fn native_replaygain_tag_roundtrips_preserve_decoded_audio_for_supported_formats() {
         let tool = runtime();
         let directory = tempfile::tempdir().unwrap();
         for (extension, codec) in [
-            ("flac", "flac"),
-            ("mp3", "libmp3lame"),
+            ("flac", ""),
             ("mp3", ""),
-            ("ogg", "libvorbis"),
-            ("m4a", "aac"),
+            ("mp3", "libmp3lame"),
+            ("ogg", ""),
+            ("m4a", ""),
         ] {
             let path = directory.path().join(format!("Tags – Grüße.{extension}"));
             if codec.is_empty() {
-                fs::write(&path, mp3_tone()).unwrap();
+                let sound = test_sounds::folder().join(format!("tone.{extension}"));
+                fs::copy(sound, &path).unwrap();
             } else if !tone(&tool, &path, 1.0, 44_100, codec) {
-                assert_eq!(codec, "libmp3lame", "This FFmpeg cannot write {extension}");
                 eprintln!("This FFmpeg cannot write MP3, so only the made-up one is tried");
                 continue;
             }

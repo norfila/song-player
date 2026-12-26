@@ -6,6 +6,8 @@ mod mpv;
 mod playlist;
 mod scanner;
 mod store;
+#[cfg(test)]
+mod test_sounds;
 
 pub use audio_tools::{write_gain_tags, AudioTools, GainResult, FFMPEG_WINDOWS_SHA256};
 pub use error::InfraError;

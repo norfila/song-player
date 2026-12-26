@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "resources": {
+      "resources/mpv/": null,
+      "resources/ffmpeg/": null
+    },
+    "macOS": {
+      "signingIdentity": "-",
+      "entitlements": "./Entitlements.plist",
+      "minimumSystemVersion": "13.1",
+      "frameworks": [
+        "./resources/mpv/libmpv.dylib",
+        "./resources/mpv/libavcodec.dylib",
+        "./resources/mpv/libavfilter.dylib",
+        "./resources/mpv/libavformat.dylib",
+        "./resources/mpv/libavutil.dylib",
+        "./resources/mpv/libswresample.dylib",
+        "./resources/mpv/libswscale.dylib",
+        "./resources/mpv/libmbedcrypto.dylib",
+        "./resources/mpv/libmbedtls.dylib",
+        "./resources/mpv/libmbedx509.dylib",
+        "./resources/mpv/libogg.dylib",
+        "./resources/mpv/libvorbis.dylib",
+        "./resources/mpv/libvorbisenc.dylib"
+      ]
+    }
+  }
+}

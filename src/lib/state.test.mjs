@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergePlayback, mergeSnapshot } from './state.ts';
+import { followPlayback, mergePlayback, mergeSnapshot } from './state.ts';
 
 function snapshot(revision, sequence, name = 'Session') {
   return {
@@ -76,4 +76,39 @@ test('late initial snapshot and dispatch response cannot undo already delivered 
 
 test('playback event before structural initialization cannot create partial application state', () => {
   assert.equal(mergePlayback(null, snapshot(0, 1).playback), null);
+});
+
+test('a page nobody sees leaves out the seconds and catches up', () => {
+  const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  const see = visibilityState => { page.visibilityState = visibilityState; page.dispatchEvent(new Event('visibilitychange')); };
+  const shown = [];
+  const playback = followPlayback(page, event => shown.push(event));
+  const event = (sequence, position, rest) => ({ ...snapshot(1, 1).playback, status: 'playing', trackId: 'a', sequence, position, ...rest });
+  const receive = (...values) => { shown.length = 0; playback.receive(event(...values)); return shown.map(item => item.position); };
+
+  assert.deepEqual(receive(1, 1), [1]);
+  assert.deepEqual(receive(2, 2), [2], 'every second while it is seen');
+  see('hidden');
+  assert.deepEqual(receive(3, 3), []);
+  assert.deepEqual(receive(4, 4), []);
+  assert.deepEqual(receive(5, 0, { trackId: 'b' }), [0], 'the next song');
+  assert.deepEqual(receive(6, 1, { trackId: 'b' }), []);
+  assert.deepEqual(receive(7, 1, { trackId: 'b', status: 'paused' }), [1], 'a pause');
+  see('visible');
+  assert.deepEqual(shown.map(item => item.sequence), [7], 'nothing was left out since then');
+
+  see('hidden');
+  receive(8, 2, { trackId: 'b' });
+  receive(9, 3, { trackId: 'b' });
+  receive(10, 4, { trackId: 'b' });
+  see('visible');
+  assert.deepEqual(shown.map(item => item.sequence), [10], 'the last one, once');
+  see('visible');
+  assert.equal(shown.length, 1);
+
+  playback.stop();
+  see('hidden');
+  receive(11, 5, { trackId: 'b' });
+  see('visible');
+  assert.deepEqual(shown, []);
 });

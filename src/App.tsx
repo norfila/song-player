@@ -23,7 +23,7 @@ import { api, isDesktop } from './lib/backend';
 import { SessionCleanupMenu, onlyEmptySession } from './features/queue/SessionCleanupMenu';
 import type { DefaultAppStatus } from './lib/backend';
 import { findShortcutAction, formatShortcut, resolveShortcuts } from './lib/shortcuts';
-import type { AppSnapshot, PlayerCommand, PlayOrder, Track } from './lib/backend/types';
+import type { AppSnapshot, Playback, PlayerCommand, PlayOrder, Track } from './lib/backend/types';
 import { basename, parentFolder, time } from './lib/format';
 import { isLibraryFolderCovered } from './lib/library-paths';
 import { Cover } from './components/Cover';
@@ -32,7 +32,8 @@ import { TitleBar } from './components/TitleBar';
 import { SortControl } from './components/SortControl';
 import { DefaultAppNotice } from './components/DefaultAppNotice';
 import { PanelResizeHandle } from './components/PanelResizeHandle';
-import { mergePlayback, mergeSnapshot } from './lib/state';
+import { followPlayback, mergePlayback, mergeSnapshot } from './lib/state';
+import { isMac } from './lib/platform';
 import { applyAppearance, DEFAULT_APPEARANCE, parseThemeFile, serializeThemeFile } from './lib/theme';
 import type { AppearanceSettings } from './lib/theme';
 
@@ -159,8 +160,11 @@ export default function App() {
       if (state.playback.trackId && state.tracks.some(track => track.id === state.playback.trackId)) setNowPlaying(true);
       accept(state); setBootError(false);
     } }).catch(() => { if (alive) setBootError(true); });
-    void api.subscribe(state => { if (alive) accept(state); }, playback => { if (alive) setSnapshot(previous => mergePlayback(previous, playback)); }, error => { if (alive) reportErrorRef.current(error); }).then(off => { if (alive) unsubscribe = off; else off(); }).catch(error => reportErrorRef.current(error));
-    return () => { alive = false; unsubscribe?.(); clearTimeout(noticeTimer.current); };
+    const show = (playback: Playback) => { if (alive) setSnapshot(previous => mergePlayback(previous, playback)); };
+    // Only on a Mac the music normally goes on without a window.
+    const follow = isMac ? followPlayback(document, show) : { receive: show, stop: () => undefined };
+    void api.subscribe(state => { if (alive) accept(state); }, follow.receive, error => { if (alive) reportErrorRef.current(error); }).then(off => { if (alive) unsubscribe = off; else off(); }).catch(error => reportErrorRef.current(error));
+    return () => { alive = false; unsubscribe?.(); follow.stop(); clearTimeout(noticeTimer.current); };
   }, []);
 
   useEffect(() => { if (snapshot?.settings.language && snapshot.settings.language !== i18n.language) void i18n.changeLanguage(snapshot.settings.language); }, [snapshot?.settings.language, i18n]);

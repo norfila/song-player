@@ -13,3 +13,25 @@ export function mergePlayback(previous: AppSnapshot | null, incoming: Playback):
   if (!previous || incoming.sequence < previous.playback.sequence) return previous;
   return { ...previous, playback: incoming };
 }
+
+/** Hands playback events on. While nobody can see the page, an event that only moves the time in the song waits: drawing it would be work for nothing. The rest arrives at once, because the menu bar of a Mac shows it without a window too. */
+export function followPlayback(page: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>, show: (playback: Playback) => void) {
+  let last: Playback | null = null;
+  let waiting: Playback | null = null;
+  const catchUp = () => {
+    if (!waiting || page.visibilityState !== 'visible') return;
+    show(waiting);
+    waiting = null;
+  };
+  page.addEventListener('visibilitychange', catchUp);
+  return {
+    receive(playback: Playback) {
+      const known = last && { ...last, sequence: playback.sequence, position: playback.position };
+      const onlyTime = !!known && (Object.keys(playback) as (keyof Playback)[]).every(key => playback[key] === known[key]);
+      last = playback;
+      waiting = onlyTime && page.visibilityState === 'hidden' ? playback : null;
+      if (!waiting) show(playback);
+    },
+    stop() { page.removeEventListener('visibilitychange', catchUp); },
+  };
+}

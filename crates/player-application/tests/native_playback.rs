@@ -448,10 +448,7 @@ fn native_equalizer_folder_gain_and_sleep_timer_preserve_filters_and_pause_at_tr
                 gain: 2.,
                 peak: 0.5,
                 grouping: GainGrouping::Folder,
-                group_key: Some(loudness_group_key(
-                    &files.tracks()[0],
-                    GainGrouping::Folder,
-                )),
+                group_key: Some(loudness_group_key(&files.tracks()[0], GainGrouping::Folder)),
             }],
         })
         .unwrap();

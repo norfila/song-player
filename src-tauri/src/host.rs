@@ -937,27 +937,14 @@ pub fn run() {
             // release does not carry its path.
             #[cfg(debug_assertions)]
             search.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/mpv"));
-            let executable = if cfg!(windows) {
-                "ffmpeg.exe"
-            } else {
-                "ffmpeg"
-            };
             let mut tool_search = vec![];
             if let Ok(dir) = app.path().resource_dir() {
-                tool_search.push(dir.join("ffmpeg").join(executable));
-                tool_search.push(dir.join("resources/ffmpeg").join(executable));
+                tool_search.push(dir.join("ffmpeg"));
+                tool_search.push(dir.join("resources/ffmpeg"));
             }
             #[cfg(debug_assertions)]
-            tool_search.push(
-                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .join("resources/ffmpeg")
-                    .join(executable),
-            );
-            let audio_tools = tool_search
-                .into_iter()
-                .find(|p| p.is_file())
-                .ok_or_else(|| "FFmpeg runtime not found; run scripts/setup-ffmpeg.ps1".to_owned())
-                .and_then(|p| AudioTools::new(p).map_err(|e| e.to_string()));
+            tool_search.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/ffmpeg"));
+            let audio_tools = AudioTools::find(&tool_search).map_err(|e| e.to_string());
             let audio = MpvEngine::new(&search)
                 .map(|e| Box::new(NativeAudio(e)) as Box<dyn AudioPort>)
                 .map_err(|e| e.to_string());

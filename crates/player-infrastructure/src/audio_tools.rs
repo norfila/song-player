@@ -109,6 +109,26 @@ fn stop(child: &mut Child) {
 }
 
 impl AudioTools {
+    /// Takes the first FFmpeg in these folders.
+    pub fn find(folders: &[PathBuf]) -> Result<Self, InfraError> {
+        let executable = if cfg!(windows) {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
+        folders
+            .iter()
+            .map(|folder| folder.join(executable))
+            .find(|path| path.is_file())
+            .ok_or_else(|| {
+                InfraError::new(
+                    "audio_tools_missing",
+                    "FFmpeg runtime not found; run scripts/setup-ffmpeg.ps1",
+                )
+            })
+            .and_then(Self::new)
+    }
+
     /// Windows binaries are a pinned, verified build. Other platforms use an
     /// explicit executable supplied by the host rather than a shell command.
     pub fn new(executable: PathBuf) -> Result<Self, InfraError> {

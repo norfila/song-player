@@ -150,6 +150,7 @@ mod tests {
             serde_json::from_reader(File::open(&path).unwrap()).unwrap();
         assert_eq!(actual, document);
         directory.assert_only("history.json");
+        fs::remove_file(path).unwrap();
     }
 
     #[test]

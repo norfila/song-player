@@ -105,6 +105,7 @@ struct Api {
     free_node_contents: FreeNode,
     client_api_version: ApiVersion,
     // Function pointers remain valid until the handle has been destroyed.
+    #[cfg(windows)]
     _library: Library,
 }
 
@@ -114,6 +115,11 @@ impl Api {
         // explicit caller-selected path, or a system library search name.
         let library = unsafe { Library::new(path) }
             .map_err(|error| InfraError::new("engine_load", error.to_string()))?;
+        // On macOS and Linux it is never closed. libmpv has threads that nobody
+        // waits for, such as those of its scripts: they run its code for a moment
+        // longer than mpv_terminate_destroy, and crash if that code is gone.
+        #[cfg(unix)]
+        let library = std::mem::ManuallyDrop::new(library);
         macro_rules! symbol {
             ($name:literal, $signature:ty) => {
                 *unsafe { library.get::<$signature>(concat!($name, "\0").as_bytes()) }
@@ -134,6 +140,7 @@ impl Api {
             free: symbol!("mpv_free", Free),
             free_node_contents: symbol!("mpv_free_node_contents", FreeNode),
             client_api_version: symbol!("mpv_client_api_version", ApiVersion),
+            #[cfg(windows)]
             _library: library,
         })
     }
@@ -600,6 +607,23 @@ mod tests {
         let german = unsafe { libc::setlocale(libc::LC_NUMERIC, c"de_DE.UTF-8".as_ptr()) };
         assert!(!german.is_null(), "This system has no German number format");
         MpvEngine::new(&[]).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "requires the native libmpv runtime"]
+    fn libmpv_stays_loaded_after_the_engine_has_ended() {
+        // The engine of another test would keep it loaded too.
+        if !has_a_program_to_itself("libmpv_stays_loaded_after_the_engine_has_ended") {
+            return;
+        }
+        let engine = MpvEngine::new(&[]).unwrap();
+        let code = engine.api.create as *const c_void;
+        drop(engine);
+        let mut place = std::mem::MaybeUninit::<libc::Dl_info>::uninit();
+        // SAFETY: Only looks up which loaded library an address belongs to.
+        let found = unsafe { libc::dladdr(code, place.as_mut_ptr()) };
+        assert_ne!(found, 0, "A thread of libmpv would crash now");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { open, save } from '@tauri-apps/plugin-dialog';
+import * as dialog from '@tauri-apps/plugin-dialog';
 import type { AppSnapshot, AudioDevice, DefaultAppStatus, ImportMode, Playback, PlayerCommand } from './types';
 import { defaultGlobalSearch, DEFAULT_SHORTCUTS } from '../shortcuts';
 import { DEFAULT_APPEARANCE } from '../theme';
@@ -16,6 +16,17 @@ export const assetUrl = (path: string): string => isDesktop ? convertFileSrc(pat
 const filters = [{ name: 'Audio', extensions: ['mp3', 'flac', 'wav', 'aiff', 'aif', 'm4a', 'm4b', 'aac', 'ogg', 'opus', 'wma', 'wv', 'ape', 'mpc', 'tta', 'ac3', 'dts', 'mka', 'webm', 'caf', 'dsf', 'dff'] }];
 
 function desktopOnly(): never { throw { code: 'desktop_only' }; }
+
+/** The menu bar of a Mac can still be used while a file dialog is open, but a second one would only wait behind it. */
+let choosing = false;
+async function onlyOne<T>(choose: () => Promise<T>): Promise<T | null> {
+  if (choosing) return null;
+  choosing = true;
+  try { return await choose(); }
+  finally { choosing = false; }
+}
+const open = <T extends dialog.OpenDialogOptions>(options: T) => onlyOne(() => dialog.open(options));
+const save = (options: dialog.SaveDialogOptions) => onlyOne(() => dialog.save(options));
 
 function previewSnapshot(): AppSnapshot {
   return {
@@ -38,6 +49,8 @@ export const api = {
     await window.show();
     await window.setFocus();
   },
+  /** Also out of the tray or the Dock. */
+  async bringToFront(): Promise<void> { if (isDesktop) await invoke('bring_to_front'); },
   async getStatisticsYears(): Promise<number[]> {
     return isDesktop ? invoke('get_statistics_years') : [];
   },

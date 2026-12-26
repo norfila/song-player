@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, adaptShortcuts, defaultGlobalSearch, findShortcutAction, formatShortcut, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts } from './shortcuts.ts';
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, adaptShortcuts, defaultGlobalSearch, findShortcutAction, formatShortcut, menuAccelerator, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts } from './shortcuts.ts';
 
 const key = (code, modifiers = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...modifiers });
 
@@ -102,4 +102,11 @@ test('shortcuts from Windows become usable on a Mac and stay as they are elsewhe
   assert.deepEqual(validateShortcuts(mac, true), []);
   assert.equal(adaptShortcuts({ ...windows, next: 'Ctrl+Alt+KeyU' }, true).toggleQueue, '');
   assert.deepEqual(adaptShortcuts(windows), windows);
+});
+
+test('the menu bar of a Mac gets only keys that no text field needs', () => {
+  assert.equal(menuAccelerator('Ctrl+Shift+KeyO'), 'CmdOrCtrl+Shift+KeyO');
+  assert.equal(menuAccelerator('Ctrl+ArrowLeft'), 'CmdOrCtrl+ArrowLeft');
+  assert.equal(menuAccelerator('F5'), 'F5');
+  for (const binding of ['', 'Space', 'ArrowLeft', 'KeyP', 'Shift+KeyP', 'Alt+KeyP', 'Ctrl+KeyZ', 'Ctrl+Minus', 'Ctrl+IntlBackslash']) assert.equal(menuAccelerator(binding), undefined, binding);
 });

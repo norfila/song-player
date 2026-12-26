@@ -252,6 +252,11 @@ fn open_default_apps_settings() -> AppResult<()> {
 }
 
 #[tauri::command]
+fn bring_to_front(app: AppHandle) {
+    show_window(&app);
+}
+
+#[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
 }
@@ -323,7 +328,7 @@ pub(crate) fn execute(app: &AppHandle, command: PlayerCommand) -> AppResult<AppS
     }
     let _ = app.emit("player://state", &snapshot);
     if language_change {
-        let _ = rebuild_menu(app, &snapshot.settings.language);
+        let _ = rebuild_tray_menu(app, &snapshot.settings.language);
     }
     if result.is_err() && global_changed {
         let _ = app
@@ -640,86 +645,25 @@ fn translated(language: &str, key: &str) -> String {
         })
         .unwrap_or_else(|| key.into())
 }
-fn rebuild_menu(app: &AppHandle, language: &str) -> tauri::Result<()> {
-    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
-    // Windows/Linux shortcuts are customizable in the frontend. Keep tray
-    // actions free of hardcoded bindings that could intercept the new choices.
-    let native_accelerator = |binding| cfg!(target_os = "macos").then_some(binding);
-    let open = MenuItem::with_id(
-        app,
-        "open",
-        translated(language, "openFiles"),
-        true,
-        native_accelerator("CmdOrCtrl+O"),
-    )?;
-    let folder = MenuItem::with_id(
-        app,
-        "folder",
-        translated(language, "openFolder"),
-        true,
-        native_accelerator("CmdOrCtrl+Shift+O"),
-    )?;
-    let quit = MenuItem::with_id(
-        app,
-        "quit",
-        translated(language, "quit"),
-        true,
-        native_accelerator("CmdOrCtrl+Q"),
-    )?;
-    let sep = PredefinedMenuItem::separator(app)?;
-    let file = Submenu::with_items(
-        app,
-        translated(language, "file"),
-        true,
-        &[&open, &folder, &sep, &quit],
-    )?;
-    let toggle = MenuItem::with_id(
-        app,
-        "toggle",
-        translated(language, "playPause"),
-        true,
-        None::<&str>,
-    )?;
-    let previous = MenuItem::with_id(
-        app,
-        "previous",
-        translated(language, "previous"),
-        true,
-        None::<&str>,
-    )?;
-    let next = MenuItem::with_id(
-        app,
-        "next",
-        translated(language, "next"),
-        true,
-        None::<&str>,
-    )?;
-    let playback = Submenu::with_items(
-        app,
-        translated(language, "playback"),
-        true,
-        &[&toggle, &previous, &next],
-    )?;
-    let menu = Menu::with_items(app, &[&file, &playback])?;
-    // Windows/Linux use the in-app titlebar. macOS keeps its system app menu.
-    #[cfg(target_os = "macos")]
-    app.set_menu(menu)?;
-    #[cfg(not(target_os = "macos"))]
-    drop(menu);
-    if let Some(tray) = app.tray_by_id("main") {
-        let show = MenuItem::with_id(
-            app,
-            "show",
-            translated(language, "show"),
-            true,
-            None::<&str>,
-        )?;
-        tray.set_menu(Some(Menu::with_items(
-            app,
-            &[&show, &toggle, &previous, &next, &quit],
-        )?))?;
+/// The other menus belong to the interface: it draws them into its title bar,
+/// or on a Mac hands them to the menu bar.
+fn rebuild_tray_menu(app: &AppHandle, language: &str) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    let Some(tray) = app.tray_by_id("main") else {
+        return Ok(());
+    };
+    let menu = Menu::new(app)?;
+    for (id, text) in [
+        ("show", "show"),
+        ("toggle", "playPause"),
+        ("previous", "previous"),
+        ("next", "next"),
+        ("quit", "quit"),
+    ] {
+        let text = translated(language, text);
+        menu.append(&MenuItem::with_id(app, id, text, true, None::<&str>)?)?;
     }
-    Ok(())
+    tray.set_menu(Some(menu))
 }
 /// Brings the window back from the tray, or from the taskbar or Dock.
 pub(crate) fn show_window(app: &AppHandle) {
@@ -730,51 +674,9 @@ pub(crate) fn show_window(app: &AppHandle) {
     }
 }
 fn handle_menu(app: &AppHandle, id: &str) {
-    use tauri_plugin_dialog::DialogExt;
     match id {
         "quit" => app.exit(0),
         "show" => show_window(app),
-        "open" | "folder" => {
-            let handle = app.clone();
-            if id == "folder" {
-                app.dialog().file().pick_folder(move |path| {
-                    if let Some(path) = path.and_then(|p| p.into_path().ok()) {
-                        let app = handle.clone();
-                        tauri::async_runtime::spawn_blocking(move || {
-                            if let Err(e) = import_files(
-                                &app,
-                                vec![path.to_string_lossy().into_owned()],
-                                "library",
-                                true,
-                                false,
-                            ) {
-                                let _ = app.emit("player://error", e);
-                            }
-                        });
-                    }
-                });
-            } else {
-                app.dialog()
-                    .file()
-                    .add_filter(
-                        "Audio",
-                        &[
-                            "mp3", "flac", "wav", "m4a", "ogg", "opus", "aac", "aiff", "wma", "wv",
-                            "ape",
-                        ],
-                    )
-                    .pick_files(move |paths| {
-                        if let Some(paths) = paths {
-                            let files = paths
-                                .into_iter()
-                                .filter_map(|p| p.into_path().ok())
-                                .map(|p| p.to_string_lossy().into_owned())
-                                .collect();
-                            external_files(handle.clone(), files);
-                        }
-                    });
-            }
-        }
         _ => {
             let command = match id {
                 "toggle" => PlayerCommand::PlayPause,
@@ -904,6 +806,7 @@ pub fn run() {
             audio_jobs::cancel_audio_job,
             audio_jobs::get_audio_waveform,
             audio_jobs::get_audio_preview,
+            bring_to_front,
             quit_app
         ])
         .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
@@ -1030,7 +933,7 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
-            rebuild_menu(app.handle(), &locale)?;
+            rebuild_tray_menu(app.handle(), &locale)?;
             spawn_workers(app.handle().clone(), running.clone());
             crate::media_controls::spawn(app.handle().clone(), running.clone());
             let mut args: Vec<String> = std::env::args_os()

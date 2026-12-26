@@ -132,3 +132,8 @@ export function formatShortcut(binding: string, mac = isMac): string {
   if (mac) return MAC_MODIFIERS.filter(([modifier]) => parts.includes(modifier)).map(([, sign]) => sign).join('') + label(parts[parts.length - 1]);
   return parts.map(label).join(' + ');
 }
+
+/** The form the menu bar of a Mac wants. It takes a key before a text field in a file dialog gets it, so keys without Cmd stay out. So do keys whose sign depends on the keyboard. */
+export function menuAccelerator(binding = ''): string | undefined {
+  return /^(?:Ctrl\+(?:Alt\+)?(?:Shift\+)?(?:Key[A-X]|Digit\d|Arrow\w+|Comma)|(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?F\d+)$/.test(binding) ? binding.replace('Ctrl', 'CmdOrCtrl') : undefined;
+}

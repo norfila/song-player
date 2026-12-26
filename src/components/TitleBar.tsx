@@ -5,6 +5,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api, isDesktop } from '../lib/backend';
 import { findShortcutAction, formatShortcut, resolveShortcuts } from '../lib/shortcuts';
 import type { AppSnapshot, PlayerCommand, RepeatMode } from '../lib/backend/types';
+import { inMenuBar, macMenus, useDialogOpen, useMenuBar } from './menuBar';
+import type { MenuEntry } from './menuBar';
 import './titlebar.css';
 
 interface Props {
@@ -18,12 +20,13 @@ interface Props {
   onError: (error: unknown) => void;
 }
 type MenuName = 'file' | 'playback' | 'view';
-type Item = { label: string; action: () => void; shortcut?: string; checked?: boolean; disabled?: boolean; separator?: boolean };
 
 export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings, onToggleQueue, queueVisible, onError }: Props) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState<MenuName | null>(null);
   const [maximized, setMaximized] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const dialogOpen = useDialogOpen();
   const root = useRef<HTMLElement>(null);
   const trigger = useRef<Partial<Record<MenuName, HTMLButtonElement | null>>>({});
   const errorRef = useRef(onError);
@@ -38,13 +41,18 @@ export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings,
     let alive = true;
     let off: (() => void) | undefined;
     const current = getCurrentWindow();
-    const update = () => { void current.isMaximized().then(max => { if (alive) setMaximized(max); }).catch(error => errorRef.current(error)); };
+    const update = () => {
+      // In full screen a Mac takes the three buttons away from the title bar.
+      const [state, set] = inMenuBar ? [current.isFullscreen(), setFullscreen] : [current.isMaximized(), setMaximized];
+      void state.then(value => { if (alive) set(value); }).catch(error => errorRef.current(error));
+    };
     update();
     void current.onResized(update).then(unlisten => { if (alive) off = unlisten; else unlisten(); }).catch(error => errorRef.current(error));
     return () => { alive = false; off?.(); };
   }, []);
 
   useEffect(() => {
+    if (inMenuBar) return;
     const keys = (event: KeyboardEvent) => {
       if (event.defaultPrevented || (event.target as HTMLElement).closest('[data-shortcut-recorder]')) return;
       if (document.querySelector('[aria-modal="true"]')) return;
@@ -72,30 +80,37 @@ export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings,
   const shortcuts = resolveShortcuts(snapshot?.settings.shortcuts);
   const available = !!active?.entries.length && !!snapshot?.engine.available;
   const runCommand = (command: PlayerCommand) => { void onCommand(command); };
-  const repeatItem = (mode: RepeatMode): Item => ({ label: t(mode === 'off' ? 'player.repeatOff' : mode === 'one' ? 'player.repeatOne' : 'player.repeatAll'), checked: active?.repeat === mode, action: () => runCommand({ type: 'set_repeat', mode }), disabled: !snapshot });
-  const items: Record<MenuName, Item[]> = {
+  const repeatItem = (mode: RepeatMode): MenuEntry => ({ id: `repeat-${mode}`, label: t(mode === 'off' ? 'player.repeatOff' : mode === 'one' ? 'player.repeatOne' : 'player.repeatAll'), checked: active?.repeat === mode, action: () => runCommand({ type: 'set_repeat', mode }), disabled: !snapshot });
+  const quit: MenuEntry = { id: 'quit', label: t('native.quit'), binding: shortcuts.quit, separator: true, action: () => void onRun(() => api.quit()), disabled: !isDesktop };
+  const settings: MenuEntry = { id: 'settings', label: t('settings.title'), separator: true, action: onSettings };
+  const items: Record<MenuName, MenuEntry[]> = {
     file: [
-      { label: t('native.openFiles'), shortcut: formatShortcut(shortcuts.openFiles), action: () => void onRun(() => api.openFiles('play')) },
-      { label: t('native.openFolder'), shortcut: formatShortcut(shortcuts.addFolder), action: () => void onRun(() => api.openFolder('library')) },
-      { label: t('library.openFolder'), action: () => void onRun(() => api.openFolder('play')) },
-      { label: t('library.importPlaylist'), separator: true, action: () => void onRun(() => api.importPlaylist()) },
-      { label: t('native.quit'), shortcut: formatShortcut(shortcuts.quit), separator: true, action: () => void onRun(() => api.quit()), disabled: !isDesktop },
+      { id: 'openFiles', label: t('native.openFiles'), binding: shortcuts.openFiles, action: () => void onRun(() => api.openFiles('play')) },
+      { id: 'addFolder', label: t('native.openFolder'), binding: shortcuts.addFolder, action: () => void onRun(() => api.openFolder('library')) },
+      { id: 'playFolder', label: t('library.openFolder'), action: () => void onRun(() => api.openFolder('play')) },
+      { id: 'importPlaylist', label: t('library.importPlaylist'), separator: true, action: () => void onRun(() => api.importPlaylist()) },
     ],
     playback: [
-      { label: t('native.playPause'), shortcut: formatShortcut(shortcuts.playPause), disabled: !available, action: () => runCommand({ type: 'play_pause' }) },
-      { label: t('player.previous'), shortcut: formatShortcut(shortcuts.previous), disabled: !available, action: () => runCommand({ type: 'previous' }) },
-      { label: t('player.next'), shortcut: formatShortcut(shortcuts.next), disabled: !available, action: () => runCommand({ type: 'next' }) },
-      { label: t('player.shuffle'), separator: true, checked: !!active?.orderMode.startsWith('shuffle'), disabled: !active?.entries.length, action: () => runCommand({ type: 'set_shuffle', enabled: !active?.orderMode.startsWith('shuffle') }) },
+      { id: 'playPause', label: t('native.playPause'), binding: shortcuts.playPause, disabled: !available, action: () => runCommand({ type: 'play_pause' }) },
+      { id: 'previousTrack', label: t('player.previous'), binding: shortcuts.previous, disabled: !available, action: () => runCommand({ type: 'previous' }) },
+      { id: 'nextTrack', label: t('player.next'), binding: shortcuts.next, disabled: !available, action: () => runCommand({ type: 'next' }) },
+      { id: 'shuffle', label: t('player.shuffle'), separator: true, checked: !!active?.orderMode.startsWith('shuffle'), disabled: !active?.entries.length, action: () => runCommand({ type: 'set_shuffle', enabled: !active?.orderMode.startsWith('shuffle') }) },
       { ...repeatItem('off'), separator: true }, repeatItem('all'), repeatItem('one'),
-      { label: t('features.loudness.title'), separator: true, checked: !!snapshot?.settings.replayGain, disabled: !snapshot?.engine.available, action: () => runCommand({ type: 'set_replay_gain', enabled: !snapshot?.settings.replayGain }) },
+      { id: 'loudness', label: t('features.loudness.title'), separator: true, checked: !!snapshot?.settings.replayGain, disabled: !snapshot?.engine.available, action: () => runCommand({ type: 'set_replay_gain', enabled: !snapshot?.settings.replayGain }) },
     ],
     view: [
-      { label: t('player.expand'), shortcut: formatShortcut(shortcuts.nowPlaying), action: onNowPlaying, disabled: !snapshot },
-      { label: t(queueVisible ? 'app.hideQueue' : 'app.showQueue'), shortcut: formatShortcut(shortcuts.toggleQueue), checked: queueVisible, action: onToggleQueue },
-      { label: t('settings.title'), separator: true, action: onSettings },
+      { id: 'nowPlaying', label: t('player.expand'), binding: shortcuts.nowPlaying, action: onNowPlaying, disabled: !snapshot },
+      { id: 'queue', label: t(queueVisible ? 'app.hideQueue' : 'app.showQueue'), binding: shortcuts.toggleQueue, checked: queueVisible, action: onToggleQueue },
     ],
   };
-  const choose = (item: Item) => { const current = menu; setMenu(null); if (current) trigger.current[current]?.focus(); item.action(); };
+  useMenuBar(inMenuBar ? macMenus(t, { ...items, settings, quit }, { fullscreen, dialogOpen, onError }) : null, onError);
+  if (inMenuBar) return <header className={`window-titlebar is-mac ${fullscreen ? 'is-fullscreen' : ''}`} data-tauri-drag-region="deep">
+    <div className="titlebar-brand"><AudioLines size={19} /><span>{t('app.productName')}</span></div>
+  </header>;
+
+  items.file.push(quit);
+  items.view.push(settings);
+  const choose = (item: MenuEntry) => { const current = menu; setMenu(null); if (current) trigger.current[current]?.focus(); item.action?.(); };
 
   return <header className="window-titlebar" ref={root}>
     <div className="titlebar-brand" data-tauri-drag-region><AudioLines size={19} data-tauri-drag-region /><span data-tauri-drag-region>{t('app.productName')}</span></div>
@@ -112,7 +127,7 @@ export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings,
           if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); buttons[event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length]?.focus(); }
           if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); setMenu(names[(names.indexOf(name) + (event.key === 'ArrowRight' ? 1 : 2)) % 3]); }
         }}>
-          {items[name].map((item, index) => <div key={index}>{item.separator && <div className="menu-divider" role="separator" />}<button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} disabled={item.disabled} onClick={() => choose(item)}><span className="titlebar-check">{item.checked && <Check size={14} />}</span><span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}</button></div>)}
+          {items[name].map((item, index) => <div key={index}>{item.separator && <div className="menu-divider" role="separator" />}<button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} disabled={item.disabled} onClick={() => choose(item)}><span className="titlebar-check">{item.checked && <Check size={14} />}</span><span>{item.label}</span>{item.binding && <kbd>{formatShortcut(item.binding)}</kbd>}</button></div>)}
         </div>}
       </div>)}
     </nav>

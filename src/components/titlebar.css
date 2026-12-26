@@ -17,3 +17,5 @@
 .titlebar-popup button:hover:not(:disabled), .titlebar-popup button:focus-visible { background: var(--surface-hover); outline: none; }
 .titlebar-check { width: 18px; height: 16px; color: var(--accent); flex-shrink: 0; display: grid; place-items: center; }
 .titlebar-popup kbd { margin-left: auto; padding-left: calc(28px * var(--spacing)); font: calc(10px * var(--font-scale)) var(--font-family); color: var(--secondary); white-space: nowrap; }
+/* The three buttons of the Mac lie over the left end of the bar, except in full screen. */
+.window-titlebar.is-mac:not(.is-fullscreen) .titlebar-brand { padding-left: 92px; }

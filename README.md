@@ -37,7 +37,21 @@ output is handled by libmpv. Audio files stay where they are stored.
 
 The screenshots show demo data.
 
-## Running on Windows
+## Install
+
+Download `song-player-<version>-windows-x64-setup.exe` from the
+[latest release](https://github.com/norfila/song-player/releases/latest) and run
+it. It installs for your user account only.
+
+Made for 64-bit Windows and tested on Windows 11. The installer is not signed,
+so Windows may warn before the first start: choose **More info**, then **Run
+anyway**. The app needs Microsoft's WebView2, which Windows 11 includes; if it is
+missing, the installer downloads it.
+
+There is no automatic updater. To update, run the installer of the newer
+version; your library, playlists and settings are kept.
+
+## Build from source
 
 Requirements for a fresh checkout:
 

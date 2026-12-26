@@ -5,7 +5,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc, Arc,
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 pub(super) struct GlobalSearch {
     send: mpsc::Sender<Request>,
@@ -190,11 +190,7 @@ fn run(app: AppHandle, running: Arc<AtomicBool>, receive: mpsc::Receiver<Request
         // WM_HOTKEY messages for this thread are removed from its message queue.
         while unsafe { PeekMessageW(&mut message, ptr::null_mut(), 0x0312, 0x0312, 1) } != 0 {
             if active.is_some_and(|(id, _)| message.wparam == id as usize) {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                }
+                crate::host::show_window(&app);
                 let _ = app.emit("player://quick-search", ());
             }
         }

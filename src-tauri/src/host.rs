@@ -721,17 +721,19 @@ fn rebuild_menu(app: &AppHandle, language: &str) -> tauri::Result<()> {
     }
     Ok(())
 }
+/// Brings the window back from the tray, or from the taskbar or Dock.
+pub(crate) fn show_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
 fn handle_menu(app: &AppHandle, id: &str) {
     use tauri_plugin_dialog::DialogExt;
     match id {
         "quit" => app.exit(0),
-        "show" => {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        }
+        "show" => show_window(app),
         "open" | "folder" => {
             let handle = app.clone();
             if id == "folder" {
@@ -859,11 +861,7 @@ pub fn run() {
     let shutdown = running.clone();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+            show_window(app);
             let paths = args
                 .into_iter()
                 .skip(1)
@@ -1028,11 +1026,7 @@ pub fn run() {
                             ..
                         }
                     ) {
-                        if let Some(window) = tray.app_handle().get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
+                        show_window(tray.app_handle());
                     }
                 })
                 .build(app)?;

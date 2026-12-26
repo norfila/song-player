@@ -954,7 +954,6 @@ pub fn run() {
                 .build(app)?;
             rebuild_tray_menu(app.handle(), &locale)?;
             spawn_workers(app.handle().clone(), running.clone());
-            #[cfg(windows)]
             crate::media_controls::spawn(app.handle().clone(), running.clone());
             let mut args: Vec<String> = std::env::args_os()
                 .skip(1)

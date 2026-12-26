@@ -1,5 +1,7 @@
-//! Windows System Media Transport Controls. Playback remains in the coordinator;
-//! native callbacks enqueue commands instead of touching libmpv or blocking COM.
+//! The controls the system itself offers for the running song: the System Media
+//! Transport Controls of Windows, Now Playing on a Mac and MPRIS on Linux.
+//! Playback remains in the coordinator; native callbacks enqueue commands
+//! instead of touching libmpv or blocking COM.
 use player_application::{AppSnapshot, PlayerCommand};
 use souvlaki::{
     MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig,
@@ -11,19 +13,24 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc, Arc,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
+#[cfg(windows)]
+use tauri::Manager;
 
 // The worker owns its WinRT apartment. This avoids relying on the WebView/UI
 // thread's COM initialization or moving apartment-bound objects to a thread.
+#[cfg(windows)]
 #[link(name = "runtimeobject")]
 extern "system" {
     fn RoInitialize(init_type: u32) -> i32;
     fn RoUninitialize();
 }
 
+#[cfg(windows)]
 struct RuntimeApartment;
+#[cfg(windows)]
 impl RuntimeApartment {
     fn new() -> Result<Self, i32> {
         // SAFETY: This is called once on a new worker thread; 1 is
@@ -36,6 +43,7 @@ impl RuntimeApartment {
         }
     }
 }
+#[cfg(windows)]
 impl Drop for RuntimeApartment {
     fn drop(&mut self) {
         // SAFETY: Same thread and one successful RoInitialize above.
@@ -43,7 +51,39 @@ impl Drop for RuntimeApartment {
     }
 }
 
-#[derive(Default, PartialEq, Eq)]
+/// macOS gets everything on its main thread. Only there it clears away what a
+/// call leaves behind; in the worker it would pile up until the app ends.
+#[cfg(target_os = "macos")]
+type Controls = Arc<std::sync::Mutex<MediaControls>>;
+#[cfg(not(target_os = "macos"))]
+type Controls = MediaControls;
+
+#[cfg(target_os = "macos")]
+fn tell(
+    app: &tauri::AppHandle,
+    controls: &mut Controls,
+    news: impl FnOnce(&mut MediaControls) -> Result<(), souvlaki::Error> + Send + 'static,
+) -> Result<(), String> {
+    let controls = controls.clone();
+    app.run_on_main_thread(move || {
+        if let Ok(mut controls) = controls.lock() {
+            // Cannot fail on a Mac.
+            let _ = news(&mut controls);
+        }
+    })
+    .map_err(|error| error.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn tell(
+    _app: &tauri::AppHandle,
+    controls: &mut Controls,
+    news: impl FnOnce(&mut MediaControls) -> Result<(), souvlaki::Error>,
+) -> Result<(), String> {
+    news(controls).map_err(|error| error.to_string())
+}
+
+#[derive(Clone, Default, PartialEq, Eq)]
 struct Metadata {
     title: String,
     artist: String,
@@ -54,16 +94,20 @@ struct Metadata {
 pub fn spawn(app: tauri::AppHandle, running: Arc<AtomicBool>) {
     // Obtain the HWND while setting up the application. Only its numeric
     // value crosses the thread boundary; no Send assertion for raw pointers.
+    #[cfg(windows)]
     let hwnd = match app
         .get_webview_window("main")
         .and_then(|window| window.hwnd().ok())
     {
-        Some(hwnd) if !hwnd.0.is_null() => hwnd.0 as usize,
+        Some(hwnd) if !hwnd.0.is_null() => Some(hwnd.0 as usize),
         _ => {
             eprintln!("System media controls: main window handle unavailable");
             return;
         }
     };
+    // The other systems do not ask for a window.
+    #[cfg(not(windows))]
+    let hwnd = None;
     if let Err(error) = std::thread::Builder::new()
         .name("system-media-controls".into())
         .spawn(move || run(app, running, hwnd))
@@ -72,7 +116,8 @@ pub fn spawn(app: tauri::AppHandle, running: Arc<AtomicBool>) {
     }
 }
 
-fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: usize) {
+fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: Option<usize>) {
+    #[cfg(windows)]
     let _apartment = match RuntimeApartment::new() {
         Ok(apartment) => apartment,
         Err(status) => {
@@ -80,10 +125,10 @@ fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: usize) {
             return;
         }
     };
-    let mut controls = match MediaControls::new(PlatformConfig {
+    let controls = match MediaControls::new(PlatformConfig {
         dbus_name: "songplayer",
         display_name: "Song Player",
-        hwnd: Some(hwnd as *mut c_void),
+        hwnd: hwnd.map(|hwnd| hwnd as *mut c_void),
     }) {
         Ok(controls) => controls,
         Err(error) => {
@@ -91,20 +136,36 @@ fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: usize) {
             return;
         }
     };
+    #[cfg(target_os = "macos")]
+    let mut controls: Controls = Arc::new(controls.into());
+    #[cfg(not(target_os = "macos"))]
+    let mut controls: Controls = controls;
+    // GNOME shows a card for every player it finds, even for one without a song.
+    #[cfg(target_os = "linux")]
+    while !crate::host::snapshot_for_media(&app).is_ok_and(|now| now.playback.track_id.is_some()) {
+        if !running.load(Ordering::Relaxed) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
     // Bounded and nonblocking: holding a media key cannot stall a Windows
     // callback or build up an unbounded command backlog.
     let (send, receive) = mpsc::sync_channel(32);
     let callback_running = running.clone();
-    if let Err(error) = controls.attach(move |event| {
-        if callback_running.load(Ordering::Relaxed) {
-            let _ = send.try_send(event);
-        }
+    if let Err(error) = tell(&app, &mut controls, move |controls| {
+        controls.attach(move |event| {
+            if callback_running.load(Ordering::Relaxed) {
+                let _ = send.try_send(event);
+            }
+        })
     }) {
         eprintln!("System media controls: cannot attach controls: {error}");
         return;
     }
     let mut last_metadata = None;
-    let mut last_playback = None;
+    let mut last_playback: Option<(MediaPlayback, Instant)> = None;
+    #[cfg(target_os = "linux")]
+    let mut last_volume = None;
     let mut metadata_error_logged = false;
     let mut playback_error_logged = false;
     while running.load(Ordering::Relaxed) {
@@ -121,12 +182,7 @@ fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: usize) {
         };
         if let Some(event) = event {
             match event {
-                MediaControlEvent::Raise => {
-                    if let Some(window) = app.get_webview_window("main") {
-                        let _ = window.show();
-                        let _ = window.set_focus();
-                    }
-                }
+                MediaControlEvent::Raise => crate::host::show_window(&app),
                 MediaControlEvent::Quit => app.exit(0),
                 event => {
                     if let Some(command) = command_for_event(event, &snapshot) {
@@ -144,17 +200,25 @@ fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: usize) {
         if last_metadata.as_ref() != Some(&metadata) {
             // Explicit empty strings clear old title/artist/album when the
             // queue is cleared; None would retain Windows' previous values.
-            let result = controls.set_metadata(MediaMetadata {
-                title: Some(&metadata.title),
-                artist: Some(&metadata.artist),
-                album: Some(&metadata.album),
-                duration: metadata.duration,
-                cover_url: None,
+            let shown = metadata.clone();
+            let result = tell(&app, &mut controls, move |controls| {
+                controls.set_metadata(MediaMetadata {
+                    title: Some(&shown.title),
+                    artist: Some(&shown.artist),
+                    album: Some(&shown.album),
+                    duration: shown.duration,
+                    cover_url: None,
+                })
             });
             match result {
                 Ok(()) => {
                     last_metadata = Some(metadata);
                     metadata_error_logged = false;
+                    // On a Mac this has replaced the position as well.
+                    #[cfg(target_os = "macos")]
+                    {
+                        last_playback = None;
+                    }
                 }
                 Err(error) if !metadata_error_logged => {
                     eprintln!("System media controls: metadata update failed: {error}");
@@ -164,10 +228,13 @@ fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: usize) {
             }
         }
         let playback = playback_for(&snapshot);
-        if last_playback.as_ref() != Some(&playback) {
-            match controls.set_playback(playback.clone()) {
+        if is_news(last_playback.as_ref(), &playback) {
+            let shown = playback.clone();
+            match tell(&app, &mut controls, move |controls| {
+                controls.set_playback(shown)
+            }) {
                 Ok(()) => {
-                    last_playback = Some(playback);
+                    last_playback = Some((playback, Instant::now()));
                     playback_error_logged = false;
                 }
                 Err(error) if !playback_error_logged => {
@@ -177,10 +244,42 @@ fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: usize) {
                 Err(_) => {}
             }
         }
+        // Only here the system shows the volume of the app.
+        #[cfg(target_os = "linux")]
+        {
+            let volume = snapshot.playback.volume / 100.0;
+            if last_volume != Some(volume) && controls.set_volume(volume).is_ok() {
+                last_volume = Some(volume);
+            }
+        }
     }
-    let _ = controls.set_playback(MediaPlayback::Stopped);
+    let _ = tell(&app, &mut controls, |controls| {
+        controls.set_playback(MediaPlayback::Stopped)
+    });
     // controls detach before the apartment is uninitialized (reverse drop
     // order), including normal application exit and every early return.
+}
+
+/// Whether the system has to hear of this. A Mac counts the seconds itself and
+/// asks not to be told each of them, only when the song jumps. The others show
+/// the position they were told last.
+fn is_news(last: Option<&(MediaPlayback, Instant)>, now: &MediaPlayback) -> bool {
+    let Some((last, told)) = last else {
+        return true;
+    };
+    if let (
+        true,
+        MediaPlayback::Playing {
+            progress: Some(MediaPosition(then)),
+        },
+        MediaPlayback::Playing {
+            progress: Some(MediaPosition(now)),
+        },
+    ) = (cfg!(target_os = "macos"), last, now)
+    {
+        return (*then + told.elapsed()).abs_diff(*now) > Duration::from_secs(1);
+    }
+    last != now
 }
 
 fn seconds(value: f64) -> Option<Duration> {
@@ -253,4 +352,37 @@ fn command_for_event(event: MediaControlEvent, snapshot: &AppSnapshot) -> Option
         },
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn playing(seconds: u64) -> MediaPlayback {
+        MediaPlayback::Playing {
+            progress: Some(MediaPosition(Duration::from_secs(seconds))),
+        }
+    }
+
+    #[test]
+    fn the_system_hears_of_every_change_it_cannot_know() {
+        let told = (
+            playing(10),
+            Instant::now().checked_sub(Duration::from_secs(5)).unwrap(),
+        );
+        assert!(is_news(None, &playing(0)));
+        // Five seconds later the song should be five seconds further.
+        let counts_itself = cfg!(target_os = "macos");
+        assert_eq!(is_news(Some(&told), &playing(15)), !counts_itself);
+        assert_eq!(is_news(Some(&told), &playing(10)), counts_itself);
+        assert!(is_news(Some(&told), &playing(60)));
+        assert!(is_news(Some(&told), &playing(2)));
+        assert!(is_news(
+            Some(&told),
+            &MediaPlayback::Paused {
+                progress: Some(MediaPosition(Duration::from_secs(15)))
+            }
+        ));
+        assert!(is_news(Some(&told), &MediaPlayback::Stopped));
+    }
 }

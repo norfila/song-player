@@ -14,6 +14,7 @@ struct Data {
     json: Option<String>,
     history: BTreeMap<String, ListeningEvent>,
     fail_save: bool,
+    saves: usize,
 }
 #[derive(Default, Clone)]
 struct Memory(Arc<Mutex<Data>>);
@@ -27,6 +28,7 @@ impl StateStore for Memory {
             return Err(AppError::new("storage_error", "disk full"));
         }
         data.json = Some(json.into());
+        data.saves += 1;
         Ok(())
     }
     fn record_listening(&mut self, event: &ListeningEvent) -> AppResult<()> {
@@ -145,6 +147,44 @@ fn track(id: &str) -> Track {
         content_fingerprint: Some(format!("hash-{id}")),
         ..Default::default()
     }
+}
+
+#[test]
+fn the_state_is_saved_only_when_it_has_changed() {
+    let memory = Memory::default();
+    let (mut service, engine) = create(memory.clone());
+    let saves = || memory.0.lock().unwrap().saves;
+    service.state.tracks = vec![track("a")];
+    service.persist().unwrap();
+    for _ in 0..3 {
+        service.tick();
+        service.persist().unwrap();
+    }
+    assert_eq!(saves(), 1, "nothing has happened");
+
+    service
+        .dispatch(PlayerCommand::PlayTracks {
+            track_ids: vec!["a".into()],
+            order_mode: None,
+        })
+        .unwrap();
+    let properties = |time: &str| {
+        let time = ("time-pos".into(), time.into());
+        engine.lock().unwrap().properties.extend([time]);
+    };
+    properties("7");
+    service.tick();
+    let before = saves();
+    service.persist().unwrap();
+    assert_eq!(saves(), before + 1, "the song has gone on");
+
+    properties("8");
+    service.tick();
+    memory.0.lock().unwrap().fail_save = true;
+    service.persist().unwrap_err();
+    memory.0.lock().unwrap().fail_save = false;
+    service.persist().unwrap();
+    assert_eq!(saves(), before + 2, "a failed save is tried again");
 }
 fn command(service: &mut PlayerService, value: serde_json::Value) {
     service

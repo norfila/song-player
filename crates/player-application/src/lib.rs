@@ -4,6 +4,7 @@ use player_domain::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 mod audio_preferences;
@@ -609,6 +610,8 @@ pub struct PlayerService {
     playback_sequence: u64,
     pub state: SavedState,
     store: Box<dyn StateStore>,
+    /// Tells whether the state differs from the one that was saved last.
+    saved: Option<u64>,
     audio: Option<Box<dyn AudioPort>>,
     engine_info: EngineInfo,
     status: String,
@@ -718,6 +721,7 @@ impl PlayerService {
             playback_sequence: 0,
             state,
             store,
+            saved: None,
             audio,
             engine_info,
             status: "stopped".into(),
@@ -853,7 +857,15 @@ impl PlayerService {
         self.active_mut().position = position;
         let json =
             serde_json::to_string(&self.state).map_err(|e| AppError::new("storage_error", e))?;
-        self.store.save(&json)
+        let mut hasher = DefaultHasher::new();
+        json.hash(&mut hasher);
+        let current = Some(hasher.finish());
+        // The app comes here every few seconds, also while it only waits.
+        if self.saved != current {
+            self.store.save(&json)?;
+            self.saved = current;
+        }
+        Ok(())
     }
     fn engine(&mut self) -> AppResult<&mut Box<dyn AudioPort>> {
         self.audio

@@ -132,8 +132,9 @@ endian = 'little'
   // libmpv remembers these words, so there is no path of this computer in them.
   run('meson', ['setup', 'mpv', '../mpv', '--cross-file', 'machine.ini', '--wrap-mode', 'nodownload', '--buildtype', 'release', '-Dc_args=-w', '-Db_lundef=true',
     '-Dlibmpv=true', '-Dcplayer=false', '-Dgpl=false', '-Dbuild-date=false',
-    // Everything that is optional stays out, except the sound output of macOS.
-    '-Dauto_features=disabled', '-Dgl=disabled', '-Dcoreaudio=enabled', '-Dstdatomic=enabled', '-Dvector=enabled'], { cwd: folder });
+    // Everything that is optional stays out, except the sound output of macOS and
+    // zlib: without it, tracks packed that way would come out as noise.
+    '-Dauto_features=disabled', '-Dgl=disabled', '-Dzlib=enabled', '-Dcoreaudio=enabled', '-Dstdatomic=enabled', '-Dvector=enabled'], { cwd: folder });
   run('meson', ['compile', '-C', 'mpv', '-j', jobs], { cwd: folder });
 }
 

@@ -29,15 +29,17 @@
     },
     "fileAssociations": [
       {
+        "ext": ["mp3", "wav", "m4a", "aac"],
+        "name": "Audio",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
         "ext": [
-          "mp3",
           "flac",
-          "wav",
           "aiff",
           "aif",
-          "m4a",
           "m4b",
-          "aac",
           "ogg",
           "opus",
           "wma",

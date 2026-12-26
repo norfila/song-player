@@ -59,6 +59,11 @@ function forMac() {
     const kinds = run('lipo', ['-archs', file]).trim().split(' ');
     for (const kind of ['arm64', 'x86_64']) if (!kinds.includes(kind)) throw new Error(`${file} has no part for ${kind}.`);
   }
+  // Where Tauri writes the names of types for an entry, macOS ignores the endings beside them.
+  const kindsOfFile = JSON.parse(run('plutil', ['-extract', 'CFBundleDocumentTypes', 'json', '-o', '-', join(app, 'Contents', 'Info.plist')]));
+  for (const { CFBundleTypeExtensions: endings, LSItemContentTypes: types } of kindsOfFile) {
+    if (types && types.length < endings.length) throw new Error(`macOS would not offer the app for all of these: ${endings.join(', ')}. Give those Tauri has names for an entry of their own.`);
+  }
   offer('.dmg', 'macos-universal.dmg');
 }
 

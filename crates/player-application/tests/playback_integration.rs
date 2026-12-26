@@ -1,8 +1,8 @@
 //! Application-level checks use observable engine commands rather than an audio
 //! device, so queue transitions and persistence remain reproducible in CI.
 use player_application::{
-    AppResult, AudioDevice, AudioEvent, AudioPort, PlayerCommand, PlayerService, SavedState,
-    StateStore,
+    AppResult, AudioDevice, AudioEvent, AudioPort, Playback, PlayerCommand, PlayerService,
+    SavedState, SleepMode, StateStore,
 };
 use player_domain::{PlayOrder, RepeatMode, Track};
 use std::collections::{HashMap, VecDeque};
@@ -158,6 +158,65 @@ fn test_appearance() -> serde_json::Value {
                 "player": "#242424", "selection": "#51452F", "success": "#89C79A", "error": "#EF9999" }
         }]
     })
+}
+
+/// What the app does several times a second.
+fn round(service: &mut PlayerService) -> Option<Playback> {
+    service.tick();
+    service.playback_update()
+}
+
+#[test]
+fn the_window_hears_of_playback_only_when_there_is_news() {
+    let (mut service, engine) = create(MemoryStore::default());
+    let quiet = |service: &mut PlayerService, when: &str| {
+        for _ in 0..3 {
+            assert!(round(service).is_none(), "{when}");
+        }
+    };
+    assert_eq!(round(&mut service).unwrap().status, "stopped");
+    quiet(&mut service, "nothing was opened");
+
+    load(&mut service, 2);
+    assert_eq!(round(&mut service).unwrap().status, "playing");
+    for position in [1., 2.] {
+        set_properties(&engine, &[("time-pos", &position.to_string())]);
+        assert_eq!(round(&mut service).unwrap().position, position);
+    }
+
+    // The answer to a command may be out of date, so each one is followed by the
+    // present state, even if that is the same again.
+    let commands = [
+        vec![PlayerCommand::Pause],
+        vec![PlayerCommand::Seek { position: 2. }],
+        vec![PlayerCommand::SetVolume { volume: 30. }],
+        vec![
+            PlayerCommand::SetMuted { muted: true },
+            PlayerCommand::SetMuted { muted: false },
+        ],
+    ];
+    for commands in commands {
+        let when = format!("after {commands:?}");
+        for command in commands {
+            service.dispatch(command).unwrap();
+        }
+        let answered = service.playback();
+        let update = round(&mut service).unwrap();
+        assert!(update.sequence > answered.sequence, "{when}");
+        assert_eq!(update.status, "paused", "{when}");
+        quiet(&mut service, &when);
+    }
+
+    let timer = PlayerCommand::SetSleepTimer {
+        mode: SleepMode::Track,
+        minutes: 0.,
+    };
+    service.dispatch(timer).unwrap();
+    service.dispatch(PlayerCommand::Play).unwrap();
+    assert_eq!(round(&mut service).unwrap().status, "playing");
+    set_properties(&engine, &[("eof-reached", "yes")]);
+    assert_eq!(round(&mut service).unwrap().status, "paused");
+    quiet(&mut service, "the sleep timer has ended the music");
 }
 
 #[test]

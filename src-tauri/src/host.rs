@@ -740,16 +740,23 @@ fn spawn_workers(app: AppHandle, running: Arc<AtomicBool>) {
             let state = app.state::<HostState>();
             if let Ok(mut player) = lock_player(&state) {
                 let changed = player.tick();
-                let playback = player.playback();
-                let snapshot = changed.then(|| player.snapshot());
                 ticks += 1;
-                if changed || ticks.is_multiple_of(50) {
+                let every_ten_seconds = ticks.is_multiple_of(50);
+                // A window that is still loading can miss an update, so the last
+                // one is repeated now and then.
+                let playback = player
+                    .playback_update()
+                    .or_else(|| every_ten_seconds.then(|| player.playback()));
+                let snapshot = changed.then(|| player.snapshot());
+                if changed || every_ten_seconds {
                     if let Err(error) = player.persist() {
                         eprintln!("State save: {error}");
                     }
                 }
                 drop(player);
-                let _ = app.emit("player://playback", playback);
+                if let Some(playback) = playback {
+                    let _ = app.emit("player://playback", playback);
+                }
                 if let Some(snapshot) = snapshot {
                     let _ = app.emit("player://state", snapshot);
                 }

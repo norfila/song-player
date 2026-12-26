@@ -380,7 +380,7 @@ pub struct EngineInfo {
     pub version: String,
     pub error: Option<String>,
 }
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Playback {
     pub sequence: u64,
@@ -608,6 +608,7 @@ impl PausedSeek {
 pub struct PlayerService {
     revision: u64,
     playback_sequence: u64,
+    last_update: Option<Playback>,
     pub state: SavedState,
     store: Box<dyn StateStore>,
     /// Tells whether the state differs from the one that was saved last.
@@ -719,6 +720,7 @@ impl PlayerService {
         let mut service = Self {
             revision: 0,
             playback_sequence: 0,
+            last_update: None,
             state,
             store,
             saved: None,
@@ -805,6 +807,18 @@ impl PlayerService {
             track_id: current.map(|e| e.track.id.clone()),
             session_id: Some(self.state.active_session_id.clone()),
         }
+    }
+    /// What the window has to hear after a tick: nothing if only the sequence
+    /// went on by one. A bigger step means that a command was answered in
+    /// between, perhaps with a state that is over again.
+    pub fn playback_update(&mut self) -> Option<Playback> {
+        let playback = self.playback();
+        let expected = self.last_update.take().map(|mut last| {
+            last.sequence += 1;
+            last
+        });
+        self.last_update = Some(playback.clone());
+        (expected.as_ref() != Some(&playback)).then_some(playback)
     }
     pub fn snapshot(&self) -> AppSnapshot {
         AppSnapshot {

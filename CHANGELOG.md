@@ -18,6 +18,8 @@
 
 - The songs of a music folder that cannot be read stay in the library, and a
   message names the folder.
+- While nothing plays, the app no longer keeps the processor busy, and it saves
+  the library only when something has changed.
 
 ## [0.5.1] - 2026-12-16
 

@@ -25,6 +25,13 @@ pub fn read_m3u8(path: &Path) -> Result<Vec<String>, InfraError> {
         } else {
             base.join(entry_path)
         };
+        // Windows separates folders with a backslash, which is part of a name here.
+        #[cfg(unix)]
+        let resolved = if entry.contains('\\') && !resolved.exists() {
+            base.join(entry.replace('\\', "/"))
+        } else {
+            resolved
+        };
         paths.push(resolved.to_string_lossy().into_owned());
     }
     Ok(paths)
@@ -76,6 +83,18 @@ mod tests {
             directory.path().join("Musik/Über.mp3").to_string_lossy()
         );
         assert_eq!(tracks[0], tracks[1]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn imports_folders_written_with_a_backslash_on_windows() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("list.m3u8");
+        fs::write(directory.path().join("Side A\\B.mp3"), []).unwrap();
+        fs::write(&path, "Musik\\Live\\Über.mp3\r\nSide A\\B.mp3\r\n").unwrap();
+        let expected = ["Musik/Live/Über.mp3", "Side A\\B.mp3"]
+            .map(|name| directory.path().join(name).to_string_lossy().into_owned());
+        assert_eq!(read_m3u8(&path).unwrap(), expected);
     }
 
     #[test]

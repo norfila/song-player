@@ -451,7 +451,7 @@ export default function App() {
     <PlayerBar snapshot={snapshot} onCommand={command} onInfo={setDetails} onExpand={() => setNowPlaying(true)} />
     </div>}</div>
     {folderOffer}
-    {notice && <div className={`docked-bar notice ${notice.error ? 'error' : 'success'}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}<span>{notice.text}</span><button className="icon-button small" title={t('app.close')} onClick={() => setNotice(null)}><X size={15} /></button></div>}
+    {notice && <div className={`docked-bar notice ${notice.error ? 'error' : 'success'}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}<span><span>{notice.text}</span></span><button className="icon-button small" title={t('app.close')} onClick={() => setNotice(null)}><X size={15} /></button></div>}
     </div>
 
     {quickSearch && <QuickSearch items={searchItems} tracks={trackSearchItems} onClose={() => setQuickSearch(false)} onSelect={item => { if (item.kind === 'track') void command({ type: 'play_tracks', trackIds: [item.id.slice(6)] }); else actions.find(action => action.id === item.id)?.run(); }} />}

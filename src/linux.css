@@ -1,0 +1,19 @@
+/* Only for Linux; `main.tsx` marks the page there. WebKitGTK draws what scrolls on a layer of its own, which does not have the
+   background of the area around it, and text gets too thick on a layer without a background. So everything inside a scrolling
+   area has the colour here that is visible behind it anyway. `:where` lets every other rule win, for example the ones for hovering. */
+:where([data-system='linux'] :is(.app-select-list, .context-menu, .membership-results, .modal, .playback-repeat-menu, .queue-scroll, .quick-search-results, .tool-dialog-content)) > :is(*, button) { background: var(--panel); }
+:where([data-system='linux'] :is(.main-scroll, .settings-category-content, .settings-category-nav, .statistics-table-wrap)) > :is(*, button) { background: var(--bg); }
+:where([data-system='linux'] .sidebar-playlists) > :is(*, button) { background: var(--sidebar); }
+
+/* These have a colour of their own that lets the one behind shine through. */
+:where([data-system='linux']) .preview-banner { background: color-mix(in srgb, var(--accent) 1.57%, var(--bg)); }
+:where([data-system='linux']) .engine-banner { background: color-mix(in srgb, var(--warning) 3.14%, var(--bg)); }
+:where([data-system='linux']) .context-menu button:disabled:hover { background: var(--panel); }
+
+/* Text directly in the area that scrolls: the part around it takes over the colour of the area. */
+:where([data-system='linux'] .docked-bar) > span { background: inherit; }
+:where([data-system='linux'] :is(.docked-bar > span, .technical-details pre, .tool-job-details pre)) > span { display: block; background: inherit; }
+
+/* The faint light in the background would stay behind while the contents move. The large player takes it along instead. */
+:where([data-system='linux']) .main-pane { background: var(--bg); }
+:where([data-system='linux']) .now-page-inner { display: flex; flex: 1 0 auto; flex-direction: column; background: inherit; }

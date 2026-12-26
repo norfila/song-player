@@ -283,7 +283,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
                 <div><label>{t('settings.engine')}</label><p>{t('settings.engineDescription')}</p></div>
                 <span className={`engine-state ${snapshot.engine.available ? 'ready' : ''}`}>{snapshot.engine.available ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}{t(snapshot.engine.available ? 'settings.engineReady' : 'settings.engineUnavailable')}</span>
               </div>
-              <details className="technical-details"><summary>{t('settings.technicalDetails')}</summary><pre>{snapshot.engine.version || 'libmpv'}{snapshot.engine.error ? `\n${snapshot.engine.error}` : ''}</pre></details>
+              <details className="technical-details"><summary>{t('settings.technicalDetails')}</summary><pre><span>{snapshot.engine.version || 'libmpv'}{snapshot.engine.error ? `\n${snapshot.engine.error}` : ''}</span></pre></details>
             </SettingsSection>
             {snapshot.warnings.length > 0 && <SettingsSection title={t('settings.warnings')}><div data-setting-id="warnings" tabIndex={-1} className={highlighted === 'warnings' ? 'setting-search-highlight' : ''}>{snapshot.warnings.map((warning, index) => <p className="warning-text" key={index}>{warning}</p>)}</div></SettingsSection>}
           </>}

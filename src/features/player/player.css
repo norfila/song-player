@@ -12,6 +12,7 @@
 .playerbar-tools .playerbar-info { width: 28px; }
 .now-playing-page:focus { outline: none; }
 .now-playing-page { min-height: 0; height: calc(100dvh - var(--titlebar-height, 42px)); display: flex; flex-direction: column; overflow-y: auto; background: radial-gradient(ellipse at 20% 55%, color-mix(in srgb, var(--surface-hover) 25.10%, transparent) 0%, transparent 58%), var(--bg); }
+.now-page-inner { display: contents; }
 .now-page-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: calc(18px * var(--spacing)); padding: calc(23px * var(--spacing)) calc(38px * var(--spacing)); flex-shrink: 0; }
 .now-page-header .now-back { border: 0; padding-left: 0; justify-self: start; }
 .now-page-header > .icon-button { justify-self: end; }

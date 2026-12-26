@@ -30,6 +30,6 @@ export function AudioJobProgress({ job, onCancel }: { job: AudioJob | null; onCa
     {running && <progress max={1} value={Math.max(0, Math.min(1, job.progress))} aria-label={t(`features.jobs.${job.kind}.running`)} />}
     {job.status === 'completed' && job.outputPath && <p className="tool-output-path">{job.outputPath}</p>}
     {job.status === 'failed' && <p>{t('features.jobs.failedHint')}</p>}
-    {job.status === 'failed' && job.message && <details className="tool-job-details"><summary>{t('features.jobs.details')}</summary><pre>{job.message.slice(0, 12000)}</pre></details>}
+    {job.status === 'failed' && job.message && <details className="tool-job-details"><summary>{t('features.jobs.details')}</summary><pre><span>{job.message.slice(0, 12000)}</span></pre></details>}
   </div>;
 }

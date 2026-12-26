@@ -4,6 +4,8 @@ export interface VolumeWheelInput {
   deltaMode: number;
   ctrlKey: boolean;
   metaKey: boolean;
+  /** Only in the Mac's web view: with natural scrolling the signs are turned around, and turning the wheel up would lower the volume. */
+  webkitDirectionInvertedFromDevice?: boolean;
 }
 
 export interface VolumeWheelResult {
@@ -14,7 +16,8 @@ export interface VolumeWheelResult {
 
 /** One usual wheel notch (100 pixels or three lines) changes volume by two points. */
 export function consumeVolumeWheel(volume: number, remainder: number, input: VolumeWheelInput): VolumeWheelResult {
-  const { deltaX, deltaY, deltaMode, ctrlKey, metaKey } = input;
+  const { deltaX, deltaMode, ctrlKey, metaKey, webkitDirectionInvertedFromDevice: inverted } = input;
+  const deltaY = inverted ? -input.deltaY : input.deltaY;
   if (ctrlKey || metaKey || !Number.isFinite(deltaY) || !deltaY || Math.abs(deltaX) >= Math.abs(deltaY)) {
     return { handled: false, volume, remainder };
   }

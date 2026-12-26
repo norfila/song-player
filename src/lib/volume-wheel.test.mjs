@@ -11,6 +11,11 @@ test('usual pixel, line and page wheel events adjust two points in the expected 
   assert.equal(consumeVolumeWheel(50, 0, wheel(1, { deltaMode: 2 })).volume, 48);
 });
 
+test('turning the wheel up raises the volume on a Mac with natural scrolling too', () => {
+  assert.equal(consumeVolumeWheel(50, 0, wheel(100, { webkitDirectionInvertedFromDevice: true })).volume, 52);
+  assert.equal(consumeVolumeWheel(50, 0, wheel(100, { webkitDirectionInvertedFromDevice: false })).volume, 48);
+});
+
 test('small touchpad deltas accumulate rather than jumping per event', () => {
   let result = { volume: 50, remainder: 0 };
   for (let i = 0; i < 4; i++) {

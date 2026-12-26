@@ -7,6 +7,7 @@ import {
   shortcutFromEvent, validateShortcuts,
 } from '../../lib/shortcuts';
 import type { ShortcutAction } from '../../lib/shortcuts';
+import { focusOnClick } from '../../lib/platform';
 import './shortcut-editor.css';
 
 interface Props {
@@ -74,7 +75,7 @@ export function ShortcutEditor({ value, onChange, disabled = false }: Props) {
       {SHORTCUT_ACTIONS.map(action => <div className={`shortcut-editor-row ${recording === action ? 'is-recording' : ''}`} key={action}>
         <label htmlFor={`${descriptionId}-${action}-capture`}>{t(`shortcuts.actions.${action}`)}</label>
         <div className="shortcut-editor-control">
-          <button type="button" id={`${descriptionId}-${action}-capture`} data-shortcut-recorder
+          <button type="button" id={`${descriptionId}-${action}-capture`} data-shortcut-recorder {...focusOnClick}
             className={`shortcut-capture ${recording === action ? 'recording' : ''}`} disabled={busy}
             aria-describedby={`${descriptionId}${error ? ` ${errorId}` : ''}`}
             aria-label={`${t(`shortcuts.actions.${action}`)}: ${recording === action ? t('shortcuts.record') : `${formatShortcut(shortcuts[action]) || t('shortcuts.disabled')}. ${t('shortcuts.change')}`}`}

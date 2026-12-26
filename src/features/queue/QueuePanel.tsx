@@ -8,6 +8,7 @@ import { Cover } from '../../components/Cover';
 import { Select } from '../../components/Select';
 import { SleepTimerControl } from '../tools';
 import { time } from '../../lib/format';
+import { isLinux, isMac } from '../../lib/platform';
 
 const queueSortOptions: { value: PlayOrder; key: string }[] = [
   { value: 'manual', key: 'queue.manual' },
@@ -76,6 +77,8 @@ export function QueuePanel({ snapshot, onTimerCommand, onCommand: command, onRun
   const startDrag = (event: PointerEvent<HTMLButtonElement>, entryId: string) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    // WebKit then gives the handle no focus either, and the arrow keys would not move the song.
+    if (isMac || isLinux) event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     pointer.current = { entryId, x: event.clientX, y: event.clientY, active: false, before: entryId };
   };

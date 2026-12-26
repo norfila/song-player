@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { focusOnClick } from '../lib/platform';
 import './select.css';
 
 export interface SelectOption {
@@ -179,6 +180,7 @@ export function Select({ value, onChange, options, label, className = '', disabl
       ref={trigger}
       id={id}
       type="button"
+      {...focusOnClick}
       role="combobox"
       aria-label={label}
       aria-expanded={open}

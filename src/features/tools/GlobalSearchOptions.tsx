@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard, RotateCcw } from 'lucide-react';
 import { api, isDesktop } from '../../lib/backend';
 import type { AppSnapshot, PlayerCommand } from '../../lib/backend/types';
-import { platform } from '../../lib/platform';
+import { focusOnClick, platform } from '../../lib/platform';
 import { formatShortcut, shortcutFromEvent, validateShortcut } from '../../lib/shortcuts';
 import './tools.css';
 
@@ -27,7 +27,7 @@ export function GlobalSearchOptions({ snapshot, onResetLearning }: { snapshot: A
   return <section className="tool-card" data-setting-id="global-search" tabIndex={-1}>
     <div className="tool-section-heading"><h3><Keyboard size={18} />{t('features.globalSearch.title')}</h3><button role="switch" aria-label={t('features.globalSearch.enable')} aria-checked={enabled} className={`switch ${enabled ? 'enabled' : ''}`} disabled={!isDesktop || busy} onClick={() => { setEnabled(!enabled); setMessage(false); }}><span /></button></div>
     <p className="tool-description">{t('features.globalSearch.description', platform)}</p>
-    <div className="tool-inline-fields"><label>{t('features.globalSearch.binding')}<button ref={recorder} data-shortcut-recorder="true" className={`button secondary shortcut-recorder ${recording ? 'recording' : ''}`} aria-pressed={recording} disabled={!isDesktop || busy} onClick={() => { setRecording(!recording); setError(null); }} onBlur={() => setRecording(false)} onKeyDown={event => {
+    <div className="tool-inline-fields"><label>{t('features.globalSearch.binding')}<button ref={recorder} data-shortcut-recorder="true" {...focusOnClick} className={`button secondary shortcut-recorder ${recording ? 'recording' : ''}`} aria-pressed={recording} disabled={!isDesktop || busy} onClick={() => { setRecording(!recording); setError(null); }} onBlur={() => setRecording(false)} onKeyDown={event => {
       if (!recording) return;
       event.preventDefault(); event.stopPropagation();
       if (event.key === 'Escape') { setRecording(false); return; }

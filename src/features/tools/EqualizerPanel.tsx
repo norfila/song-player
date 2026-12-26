@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { AppSnapshot, EqualizerSettings, PlayerCommand } from '../../lib/backend/types';
 import { Select } from '../../components/Select';
+import { focusOnClick } from '../../lib/platform';
 import './tools.css';
 
 const FREQUENCIES = ['60 Hz', '250 Hz', '1 kHz', '4 kHz', '12 kHz'];
@@ -35,11 +36,11 @@ export function EqualizerPanel({ snapshot, onCommand }: Props) {
     <p className="tool-description">{t('features.equalizer.description')}</p>
     {error && <p className="tool-error" role="alert">{t('features.common.failed')} <button className="tool-text-button" onClick={() => void save()}>{t('features.common.retry')}</button></p>}
     <div className="tool-inline-fields"><label>{t('features.equalizer.preset')}<Select label={t('features.equalizer.preset')} value={preset} options={[...Object.keys(PRESETS).map(key => ({ value: key, label: t(`features.equalizer.presets.${key}`) })), { value: 'custom', label: t('features.equalizer.presets.custom'), disabled: true }]} disabled={!snapshot.engine.available} onChange={key => { const bands = [...PRESETS[key]]; apply({ ...draft, bands, preamp: -Math.max(0, ...bands) }); }} /></label><button className="button quiet" disabled={!snapshot.engine.available} onClick={() => apply({ ...draft, bands: [0, 0, 0, 0, 0], preamp: 0 })}><RotateCcw size={15} />{t('features.common.reset')}</button></div>
-    <div className="equalizer-bands">{draft.bands.map((gain, index) => <label className="equalizer-band" key={index}><span>{FREQUENCIES[index]}</span><input type="range" min={-12} max={12} step={.5} value={gain} disabled={!snapshot.engine.available} aria-label={t('features.equalizer.band', { frequency: FREQUENCIES[index] })} aria-valuetext={`${gain > 0 ? '+' : ''}${gain} dB`} onChange={event => {
+    <div className="equalizer-bands">{draft.bands.map((gain, index) => <label className="equalizer-band" key={index}><span>{FREQUENCIES[index]}</span><input type="range" {...focusOnClick} min={-12} max={12} step={.5} value={gain} disabled={!snapshot.engine.available} aria-label={t('features.equalizer.band', { frequency: FREQUENCIES[index] })} aria-valuetext={`${gain > 0 ? '+' : ''}${gain} dB`} onChange={event => {
       const bands = [...latest.current.bands]; bands[index] = Number(event.target.value);
       update({ ...latest.current, bands, preamp: Math.min(latest.current.preamp, -Math.max(0, ...bands)) });
     }} onPointerUp={() => void save()} onKeyUp={() => void save()} onBlur={() => void save()} /><output>{gain > 0 ? '+' : ''}{gain} dB</output></label>)}</div>
-    <label className="tool-range-field"><span>{t('features.equalizer.preamp')}<output>{draft.preamp} dB</output></span><input type="range" min={-24} max={0} step={.5} value={draft.preamp} disabled={!snapshot.engine.available} onChange={event => update({ ...latest.current, preamp: Number(event.target.value) })} onPointerUp={() => void save()} onKeyUp={() => void save()} onBlur={() => void save()} /></label>
+    <label className="tool-range-field"><span>{t('features.equalizer.preamp')}<output>{draft.preamp} dB</output></span><input type="range" {...focusOnClick} min={-24} max={0} step={.5} value={draft.preamp} disabled={!snapshot.engine.available} onChange={event => update({ ...latest.current, preamp: Number(event.target.value) })} onPointerUp={() => void save()} onKeyUp={() => void save()} onBlur={() => void save()} /></label>
     <p className="tool-hint">{t('features.equalizer.headroomHint')}</p>
     {draft.preamp > safePreamp && <p className="tool-warning">{t('features.equalizer.clipping')} <button className="tool-text-button" onClick={() => apply({ ...draft, preamp: safePreamp })}>{t('features.equalizer.compensate')}</button></p>}
   </section>;

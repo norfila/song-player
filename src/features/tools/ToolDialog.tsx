@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { isMac } from '../../lib/platform';
 import './tools.css';
 
 export function ToolDialog({ title, children, onClose, className = '' }: { title: string; children: ReactNode; onClose: () => void; className?: string }) {
@@ -19,7 +20,8 @@ export function ToolDialog({ title, children, onClose, className = '' }: { title
     return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, []);
   return createPortal(<div className="tool-dialog-backdrop" onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`tool-dialog ${className}`} onKeyDown={event => {
+    {/* On a Mac a click on a button leaves the focus nowhere. With the dialog around it as a target, Esc and Tab still arrive here. */}
+    <div ref={dialog} tabIndex={isMac ? -1 : undefined} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`tool-dialog ${className}`} onKeyDown={event => {
       if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); close.current(); }
       if (event.key !== 'Tab') return;
       const focusable = Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]') ?? []).filter(item => item.getClientRects().length > 0);

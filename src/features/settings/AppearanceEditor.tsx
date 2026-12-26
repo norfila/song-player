@@ -5,6 +5,7 @@ import { Check, Copy, Download, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { BUILTIN_THEMES, THEME_COLOR_KEYS, createCustomTheme, resolveTheme, validateAppearance } from '../../lib/theme';
 import type { AppearanceSettings, ThemeDefinition } from '../../lib/theme';
 import { Select } from '../../components/Select';
+import { focusOnClick } from '../../lib/platform';
 import './appearance-editor.css';
 
 interface Props {
@@ -129,7 +130,7 @@ export function AppearanceEditor({ value, onChange, onPreview, onImport, onExpor
         const limits = key === 'fontScale' ? [.85, 1.3] : key === 'radius' ? [0, 20] : key === 'spacing' ? [.8, 1.3] : [0, 1];
         const output = key === 'radius' ? `${selected[key]} px` : `${Math.round(selected[key] * 100)}%`;
         return <div className="theme-layout-field" key={key}><label htmlFor={`${id}-${key}`}>{t(`appearance.${key}`)}</label>
-          <div className="theme-range-control"><input id={`${id}-${key}`} type="range" min={limits[0]} max={limits[1]} step="any" value={selected[key]} aria-valuetext={output}
+          <div className="theme-range-control"><input id={`${id}-${key}`} type="range" {...focusOnClick} min={limits[0]} max={limits[1]} step="any" value={selected[key]} aria-valuetext={output}
             onChange={event => update({ [key]: Number(event.target.value) })} /><output htmlFor={`${id}-${key}`}>{output}</output></div>
         </div>;
       })}

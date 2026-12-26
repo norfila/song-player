@@ -3,7 +3,7 @@
 // Linux: a package for Debian and Ubuntu, for the kind of processor it is built on.
 // All of them contain the license texts of everything that is built in. What the
 // app brings along (libmpv, FFmpeg) has to be fetched first, see README.md.
-// The result is in target/publish/files. Nothing is uploaded.
+// The result is in target/publish/files.
 import { execFileSync, execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';

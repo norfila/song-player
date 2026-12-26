@@ -1,5 +1,5 @@
 # Builds the files for the Releases page on GitHub's computers and puts them into a draft release.
-# Started by hand: Actions > Release files > Run workflow. Nothing is published.
+# Started by hand: Actions > Release files > Run workflow.
 name: Release files
 
 on:

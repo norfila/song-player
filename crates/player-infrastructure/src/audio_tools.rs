@@ -6,10 +6,11 @@ use lofty::{
     file::{AudioFile, TaggedFileExt},
     tag::{ItemKey, Tag},
 };
+#[cfg(any(windows, test))]
 use sha2::{Digest, Sha256};
 use std::{
     ffi::OsStr,
-    fs::{self, File, OpenOptions},
+    fs::{self, OpenOptions},
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -172,7 +173,7 @@ impl AudioTools {
         }
         #[cfg(windows)]
         {
-            let mut file = File::open(&executable)?;
+            let mut file = fs::File::open(&executable)?;
             let mut hash = Sha256::new();
             let mut bytes = [0_u8; 65_536];
             loop {
@@ -668,8 +669,8 @@ fn same_windows_file(a: &Path, b: &Path) -> Result<bool, InfraError> {
     extern "system" {
         fn GetFileInformationByHandle(handle: *mut c_void, info: *mut Information) -> i32;
     }
-    let a = File::open(a)?;
-    let b = File::open(b)?;
+    let a = fs::File::open(a)?;
+    let b = fs::File::open(b)?;
     let mut ai = Information::default();
     let mut bi = Information::default();
     // SAFETY: Open file handles stay live and structures match BY_HANDLE_FILE_INFORMATION.

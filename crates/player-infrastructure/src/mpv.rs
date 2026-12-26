@@ -206,6 +206,10 @@ impl MpvEngine {
             ("osc", "no"),
             ("vid", "no"),
             ("vo", "null"),
+            // Lyrics or subtitles in a song or beside it are never shown. A
+            // libmpv built without libass even crashes when it reads them.
+            ("sid", "no"),
+            ("sub-auto", "no"),
             ("idle", "yes"),
             ("keep-open", "no"),
             ("ytdl", "no"),
@@ -523,6 +527,58 @@ mod tests {
             })
             .collect();
         assert!(places.is_sorted(), "{candidates:#?}");
+    }
+
+    /// One second of silence with the sample rate of a CD.
+    fn write_silence(path: &Path) {
+        let pcm_length = 44_100_u32 * 2;
+        let mut wav = Vec::new();
+        wav.extend(b"RIFF");
+        wav.extend((36 + pcm_length).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16_u32.to_le_bytes());
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(44_100_u32.to_le_bytes());
+        wav.extend(88_200_u32.to_le_bytes());
+        wav.extend(2_u16.to_le_bytes());
+        wav.extend(16_u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend(pcm_length.to_le_bytes());
+        wav.resize(44 + pcm_length as usize, 0);
+        std::fs::write(path, wav).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires the native libmpv runtime; uses null output, not speakers"]
+    fn lyrics_beside_a_song_are_left_alone() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("Song.wav");
+        write_silence(&path);
+        std::fs::write(
+            directory.path().join("Song.lrc"),
+            "[00:00.10]A line\n[00:00.50]Another line\n",
+        )
+        .unwrap();
+        let mut engine = MpvEngine::new(&[]).unwrap();
+        engine.set_property("ao", "null").unwrap();
+        engine
+            .command(&["loadfile", &path.to_string_lossy(), "replace"])
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut tracks = None;
+        let mut end = None;
+        while end.is_none() && Instant::now() < deadline {
+            match engine.poll_event() {
+                Some(EngineEvent::TrackChanged { .. }) => {
+                    tracks = engine.get_property("track-list/count");
+                }
+                Some(EngineEvent::Ended { reason, .. }) => end = Some(reason),
+                None => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
+        assert_eq!(tracks.as_deref(), Some("1"), "Only the sound is a track");
+        assert_eq!(end.as_deref(), Some("eof"));
     }
 
     #[test]

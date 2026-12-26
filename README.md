@@ -77,7 +77,7 @@ It has not been tried by hand on Linux yet.
 Requirements for a fresh checkout:
 
 - Node.js 22.12 or newer and npm.
-- Rust stable.
+- Rust 1.94 or newer.
 - **Windows**: the Rust target `x86_64-pc-windows-msvc`, Visual Studio Build
   Tools with **Desktop development with C++**, MSVC and a Windows SDK, and the
   Microsoft Edge WebView2 Runtime for the Tauri interface.

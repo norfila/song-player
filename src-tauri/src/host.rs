@@ -937,9 +937,7 @@ pub fn run() {
             let tray = tauri::tray::TrayIconBuilder::with_id("main");
             // The menu bar of a Mac colors its icons itself.
             #[cfg(target_os = "macos")]
-            let tray = tray
-                .icon(tauri::include_image!("icons/menu-bar.png"))
-                .icon_as_template(true);
+            let tray = tray.icon_templated(tauri::include_image!("icons/menu-bar.png"));
             #[cfg(not(target_os = "macos"))]
             let tray = tray.icon(app.default_window_icon().expect("bundled icon").clone());
             tray.tooltip("Song Player")

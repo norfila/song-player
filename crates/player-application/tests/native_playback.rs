@@ -116,7 +116,11 @@ impl Drop for TestAudioFiles {
 /// 2048 samples, which is a quarter of a second at 8 kHz: too coarse a clock for
 /// files this short.
 fn write_wav(path: &Path, seconds: u32) {
-    let pcm_length = 44_100_u32 * 2 * seconds;
+    write_samples(path, &vec![0; 44_100 * seconds as usize]);
+}
+
+fn write_samples(path: &Path, samples: &[i16]) {
+    let pcm_length = samples.len() as u32 * 2;
     let mut wav = Vec::new();
     wav.extend(b"RIFF");
     wav.extend((36 + pcm_length).to_le_bytes());
@@ -130,7 +134,7 @@ fn write_wav(path: &Path, seconds: u32) {
     wav.extend(16_u16.to_le_bytes());
     wav.extend(b"data");
     wav.extend(pcm_length.to_le_bytes());
-    wav.resize(44 + pcm_length as usize, 0);
+    wav.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
     std::fs::write(path, wav).unwrap();
 }
 
@@ -784,5 +788,106 @@ fn native_full_listens_count_at_automatic_track_transition_and_repeat_one_bounda
         service.statistics(None, None).unwrap().plays,
         2,
         "Manual Next must not complete a partial pass"
+    );
+}
+
+/// Plays two seconds of three tones and lets mpv write the sound into a file
+/// instead of playing it. Returns the length in seconds and how loud each tone
+/// is compared with the song. A tone at another pitch would count as silence.
+fn heard(set: impl FnOnce(&mut PlayerService, &Track)) -> (f64, [f64; 3]) {
+    const TONES: [f64; 3] = [60., 1_000., 12_000.];
+    const LEVEL: f64 = 0.08;
+    let turn = |tone: f64, at: usize| std::f64::consts::TAU * tone * at as f64 / 44_100.;
+    let files = TestAudioFiles::new();
+    let song: Vec<i16> = (0..88_200)
+        .map(|at| TONES.map(|tone| LEVEL * turn(tone, at).sin()).iter().sum())
+        .map(|sample: f64| (sample * 32_768.).round() as i16)
+        .collect();
+    write_samples(&files.paths[0], &song);
+    let mut native = MpvEngine::new(&[]).expect("Install the project libmpv runtime");
+    native.set_property("ao", "pcm").unwrap();
+    native
+        .set_property("ao-pcm-file", &files.paths[1].to_string_lossy())
+        .unwrap();
+    native.set_property("audio-format", "s16").unwrap();
+    let engine = Arc::new(Mutex::new(native));
+    let mut service = PlayerService::new(
+        Box::new(MemoryStore::default()),
+        Ok(Box::new(NativeAudio(engine.clone()))),
+    )
+    .unwrap();
+    service
+        .dispatch(PlayerCommand::SetVolume { volume: 100. })
+        .unwrap();
+    let track = files.tracks().remove(0);
+    set(&mut service, &track);
+    service.ingest(vec![track], vec![], "play", vec![]).unwrap();
+    // Written faster than played, so it can be over before the first look.
+    tick_for(&mut service, Duration::from_millis(500));
+    wait_until(&mut service, "end of the song", |_| {
+        let idle = engine.lock().unwrap().get_property("idle-active");
+        idle.as_deref() == Some("yes")
+    });
+    drop((service, engine));
+
+    let wav = std::fs::read(&files.paths[1]).unwrap();
+    let start = wav.windows(4).position(|name| name == b"data").unwrap() + 8;
+    let sound: Vec<f64> = wav[start..]
+        .chunks_exact(2)
+        .map(|sample| f64::from(i16::from_le_bytes([sample[0], sample[1]])) / 32_768.)
+        .collect();
+    let levels = TONES.map(|tone| {
+        let (mut x, mut y) = (0., 0.);
+        for (at, sample) in sound.iter().enumerate().skip(22_050).take(44_100) {
+            x += sample * turn(tone, at).cos();
+            y += sample * turn(tone, at).sin();
+        }
+        20. * (x.hypot(y) / 22_050. / LEVEL).log10()
+    });
+    (sound.len() as f64 / 44_100., levels)
+}
+
+#[test]
+#[ignore = "requires the native libmpv runtime; writes the sound into a file"]
+fn native_sound_has_the_length_pitch_and_loudness_the_settings_ask_for() {
+    use player_application::{EqualizerSettings, GainGrouping, LoudnessValue};
+    let check = |(length, levels): (f64, [f64; 3]), wanted: [f64; 3]| {
+        assert!((length - 2.).abs() < 0.01, "{length} seconds");
+        for (level, wanted) in levels.iter().zip(wanted) {
+            assert!((level - wanted).abs() < 0.1, "{levels:?} dB");
+        }
+    };
+    check(heard(|_, _| {}), [0., 0., 0.]);
+    check(
+        heard(|service, track| {
+            service
+                .dispatch(PlayerCommand::SetEqualizer {
+                    equalizer: EqualizerSettings {
+                        enabled: true,
+                        bands: [0., 0., -12., 0., 0.],
+                        preamp: 0.,
+                    },
+                })
+                .unwrap();
+            service
+                .ingest(vec![track.clone()], vec![], "library", vec![])
+                .unwrap();
+            service
+                .dispatch(PlayerCommand::SetLoudnessValues {
+                    values: vec![LoudnessValue {
+                        track_id: track.id.clone(),
+                        gain: -7.5,
+                        peak: 0.5,
+                        grouping: GainGrouping::Track,
+                        group_key: None,
+                    }],
+                })
+                .unwrap();
+            service
+                .dispatch(PlayerCommand::SetReplayGain { enabled: true })
+                .unwrap();
+        }),
+        // The band in the middle reaches 0.13 dB as far as the other two tones.
+        [-7.63, -19.5, -7.63],
     );
 }

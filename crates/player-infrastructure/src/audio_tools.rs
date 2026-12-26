@@ -8,6 +8,7 @@ use lofty::{
 };
 use sha2::{Digest, Sha256};
 use std::{
+    ffi::OsStr,
     fs::{self, File, OpenOptions},
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
@@ -108,25 +109,56 @@ fn stop(child: &mut Child) {
     let _ = child.wait();
 }
 
+/// Where FFmpeg is looked for, in this order. Windows only takes the pinned copy
+/// that comes with the app.
+fn candidates(
+    folders: &[PathBuf],
+    explicit: Option<PathBuf>,
+    program: Option<&Path>,
+    path: Option<&OsStr>,
+) -> Vec<PathBuf> {
+    if cfg!(windows) {
+        return folders.iter().map(|dir| dir.join("ffmpeg.exe")).collect();
+    }
+    // A Mac app started from the Finder does not get the terminal's PATH.
+    let homebrew: &[&str] = if cfg!(target_os = "macos") {
+        &["/opt/homebrew/bin", "/usr/local/bin"]
+    } else {
+        &[]
+    };
+    let beside_the_program = program.and_then(Path::parent).map(Path::to_path_buf);
+    let system = path.into_iter().flat_map(std::env::split_paths);
+    let own = folders.iter().map(|dir| dir.join("ffmpeg"));
+    let others = beside_the_program
+        .into_iter()
+        .chain(system.filter(|dir| dir.is_absolute()))
+        .chain(homebrew.iter().map(PathBuf::from))
+        .map(|dir| dir.join("ffmpeg"));
+    own.chain(explicit).chain(others).collect()
+}
+
 impl AudioTools {
-    /// Takes the first FFmpeg in these folders.
+    /// The app's own FFmpeg, or on systems other than Windows any that is there.
     pub fn find(folders: &[PathBuf]) -> Result<Self, InfraError> {
-        let executable = if cfg!(windows) {
-            "ffmpeg.exe"
-        } else {
-            "ffmpeg"
-        };
-        folders
-            .iter()
-            .map(|folder| folder.join(executable))
-            .find(|path| path.is_file())
-            .ok_or_else(|| {
-                InfraError::new(
-                    "audio_tools_missing",
-                    "FFmpeg runtime not found; run scripts/setup-ffmpeg.ps1",
-                )
-            })
-            .and_then(Self::new)
+        candidates(
+            folders,
+            std::env::var_os("SONG_PLAYER_FFMPEG_PATH").map(PathBuf::from),
+            std::env::current_exe().ok().as_deref(),
+            std::env::var_os("PATH").as_deref(),
+        )
+        .into_iter()
+        .find(|path| path.is_file())
+        .ok_or_else(|| {
+            InfraError::new(
+                "audio_tools_missing",
+                if cfg!(windows) {
+                    "FFmpeg runtime not found; run scripts/setup-ffmpeg.ps1"
+                } else {
+                    "FFmpeg was not found"
+                },
+            )
+        })
+        .and_then(Self::new)
     }
 
     /// Windows binaries are a pinned, verified build. Other platforms use an
@@ -718,6 +750,40 @@ mod tests {
         assert_eq!(value.peak, 0.998765);
         assert!(parse_replaygain("track_gain = NaN dB\ntrack_peak = 1").is_err());
         assert!(parse_replaygain("track_gain = 2 dB").is_err());
+    }
+    #[test]
+    fn ffmpeg_is_looked_for_in_the_app_before_the_system() {
+        let found = candidates(
+            &[PathBuf::from("/app/ffmpeg")],
+            Some(PathBuf::from("/chosen/ffmpeg")),
+            Some(Path::new("/app/MacOS/song-player")),
+            Some(OsStr::new("/usr/bin:relative:/bin")),
+        );
+        let expected: &[&str] = if cfg!(windows) {
+            &["/app/ffmpeg/ffmpeg.exe"]
+        } else if cfg!(target_os = "macos") {
+            &[
+                "/app/ffmpeg/ffmpeg",
+                "/chosen/ffmpeg",
+                "/app/MacOS/ffmpeg",
+                "/usr/bin/ffmpeg",
+                "/bin/ffmpeg",
+                "/opt/homebrew/bin/ffmpeg",
+                "/usr/local/bin/ffmpeg",
+            ]
+        } else {
+            &[
+                "/app/ffmpeg/ffmpeg",
+                "/chosen/ffmpeg",
+                "/app/MacOS/ffmpeg",
+                "/usr/bin/ffmpeg",
+                "/bin/ffmpeg",
+            ]
+        };
+        assert_eq!(
+            found,
+            expected.iter().map(PathBuf::from).collect::<Vec<_>>()
+        );
     }
     #[test]
     fn source_and_hard_link_are_rejected_before_any_write() {

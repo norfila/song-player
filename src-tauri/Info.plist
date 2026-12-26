@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Added to the app's Info.plist on a Mac. The German texts are in macos/de.lproj. -->
+<plist version="1.0">
+<dict>
+  <!-- Without this list, the buttons in file dialogs and the menus for text stay English on every Mac. -->
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>de</string>
+  </array>
+  <!-- What macOS adds when it asks whether the app may open one of these folders. -->
+  <key>NSAppleMusicUsageDescription</key>
+  <string>Song Player plays the music you keep there.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Song Player plays the music you keep there.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Song Player plays the music you keep there.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Song Player plays the music you keep there.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Song Player plays the music you keep there.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Song Player plays the music you keep there.</string>
+</dict>
+</plist>

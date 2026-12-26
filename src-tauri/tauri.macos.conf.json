@@ -24,7 +24,8 @@
     "icon": ["icons/icon.icns", "icons/icon.png"],
     "resources": {
       "resources/mpv/": null,
-      "resources/ffmpeg/": null
+      "resources/ffmpeg/": null,
+      "macos/de.lproj/InfoPlist.strings": "de.lproj/InfoPlist.strings"
     },
     "fileAssociations": [
       {

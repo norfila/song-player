@@ -41,6 +41,17 @@ struct SiblingFile {
 }
 impl Drop for SiblingFile {
     fn drop(&mut self) {
+        // On a Mac a copy has the song's access list too, and that can forbid to
+        // delete it.
+        #[cfg(target_os = "macos")]
+        if fs::remove_file(&self.path)
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+        {
+            let _ = Command::new("/bin/chmod")
+                .arg("-N")
+                .arg(&self.path)
+                .output();
+        }
         let _ = fs::remove_file(&self.path);
     }
 }
@@ -724,6 +735,11 @@ pub fn write_gain_tags(path: &Path, result: GainResult, album: bool) -> Result<(
             "ReplayGain tag writing supports FLAC, MP3, Ogg Vorbis and M4A",
         ));
     }
+    // The folder alone decides whether a file may be replaced, so the song is
+    // asked too. On a Mac the copy of a locked song would be locked as well, and
+    // nobody could delete it.
+    #[cfg(unix)]
+    OpenOptions::new().write(true).open(path)?;
     let temporary = sibling(path)?;
     fs::copy(path, &temporary.path)?;
     let mut file = lofty::read_from_path(&temporary.path)
@@ -766,6 +782,8 @@ pub fn write_gain_tags(path: &Path, result: GainResult, album: bool) -> Result<(
         use std::os::macos::fs::FileTimesExt;
         let _ = copy.set_times(fs::FileTimes::new().set_created(created));
     }
+    #[cfg(target_os = "linux")]
+    crate::attributes::carry_over(path, &temporary.path)?;
     copy.sync_all()?;
     fs::rename(&temporary.path, path)?;
     Ok(())
@@ -904,14 +922,55 @@ mod tests {
         Sha256::digest(output.stdout).to_vec()
     }
 
+    /// What a file manager has noted about a file. With a value it is set first.
+    #[cfg(unix)]
+    fn note(file: &Path, name: &std::ffi::CStr, value: Option<&str>) -> String {
+        use std::os::unix::ffi::OsStrExt;
+        let file = std::ffi::CString::new(file.as_os_str().as_bytes()).unwrap();
+        let (file, name) = (file.as_ptr(), name.as_ptr());
+        // SAFETY: texts and buffers that live through the calls, with their lengths.
+        unsafe {
+            if let Some(value) = value {
+                let (value, length) = (value.as_ptr().cast(), value.len());
+                #[cfg(target_os = "macos")]
+                let result = libc::setxattr(file, name, value, length, 0, 0);
+                #[cfg(not(target_os = "macos"))]
+                let result = libc::setxattr(file, name, value, length, 0);
+                assert_eq!(result, 0, "{}", std::io::Error::last_os_error());
+            }
+            let mut read = vec![0_u8; 1000];
+            let (buffer, length) = (read.as_mut_ptr().cast(), read.len());
+            #[cfg(target_os = "macos")]
+            let length = libc::getxattr(file, name, buffer, length, 0, 0);
+            #[cfg(not(target_os = "macos"))]
+            let length = libc::getxattr(file, name, buffer, length);
+            read.truncate(usize::try_from(length).unwrap_or(0));
+            String::from_utf8(read).unwrap()
+        }
+    }
+
     #[cfg(unix)]
     #[test]
-    fn a_song_keeps_its_rights_and_dates_when_tags_are_written() {
-        use std::os::unix::fs::PermissionsExt;
+    fn a_song_keeps_what_belongs_to_it_when_tags_are_written() {
+        use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
         let directory = tempfile::tempdir().unwrap();
         let song = directory.path().join("Song.mp3");
         fs::copy(test_sounds::folder().join("tone.mp3"), &song).unwrap();
         fs::set_permissions(&song, fs::Permissions::from_mode(0o640)).unwrap();
+        // One of the user's groups that a new file does not get by itself.
+        let groups = Command::new("id").arg("-G").output().unwrap().stdout;
+        let groups = String::from_utf8(groups).unwrap();
+        let group = groups.split_whitespace().last().unwrap().parse().unwrap();
+        chown(&song, None, Some(group)).unwrap();
+        // Stars, tags and a comment, as KDE's file manager keeps them.
+        let notes = [
+            (c"user.baloo.rating", "8"),
+            (c"user.xdg.tags", "Sommer,Küche"),
+            (c"user.xdg.comment", "From the\nconcert"),
+        ];
+        for (name, value) in notes {
+            assert_eq!(note(&song, name, Some(value)), value);
+        }
         #[cfg(target_os = "macos")]
         let created = {
             use std::os::macos::fs::FileTimesExt;
@@ -928,6 +987,10 @@ mod tests {
         write_gain_tags(&song, result, false).unwrap();
         let after = fs::metadata(&song).unwrap();
         assert_eq!(after.permissions().mode() & 0o777, 0o640);
+        assert_eq!(after.gid(), group);
+        for (name, value) in notes {
+            assert_eq!(note(&song, name, None), value, "{name:?}");
+        }
         #[cfg(target_os = "macos")]
         assert_eq!(after.created().unwrap(), created);
 
@@ -937,6 +1000,44 @@ mod tests {
         assert_eq!(fs::read(&song).unwrap(), written, "A locked song stays");
         let files = fs::read_dir(directory.path()).unwrap().count();
         assert_eq!(files, 1, "No copy is left beside it");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_song_locked_in_the_finder_stays_as_it_is_without_a_copy_beside_it() {
+        let run = |program: &str, args: &[&str], file: &Path| {
+            let status = Command::new(program).args(args).arg(file).status();
+            assert!(status.unwrap().success(), "{program} {args:?}");
+        };
+        for (program, lock, unlock) in [
+            ("chflags", &["uchg"][..], "nouchg"),
+            ("chflags", &["uappnd"], "nouappnd"),
+            ("chmod", &["+a", "everyone deny delete"], "-N"),
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let song = directory.path().join("Song.mp3");
+            fs::copy(test_sounds::folder().join("tone.mp3"), &song).unwrap();
+            let before = fs::read(&song).unwrap();
+            run(program, lock, &song);
+            let result = GainResult {
+                gain: -3.25,
+                peak: 0.9,
+            };
+            let written = write_gain_tags(&song, result, false);
+            let locked = fs::remove_file(&song).is_err();
+            let files: Vec<PathBuf> = fs::read_dir(directory.path())
+                .unwrap()
+                .map(|file| file.unwrap().path())
+                .collect();
+            // Unlocked before anything can fail, so that the folder can go.
+            for file in &files {
+                run(program, &[unlock], file);
+            }
+            assert!(written.is_err(), "{lock:?}");
+            assert!(locked, "{lock:?}: The song is still locked");
+            assert_eq!(files, [song.clone()], "{lock:?}: No copy is left");
+            assert_eq!(fs::read(&song).unwrap(), before, "{lock:?}");
+        }
     }
 
     #[test]

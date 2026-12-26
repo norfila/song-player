@@ -1,5 +1,7 @@
 //! Native adapters. No Tauri or application dependency belongs in this crate.
 
+#[cfg(target_os = "linux")]
+mod attributes;
 mod audio_tools;
 mod error;
 mod mpv;

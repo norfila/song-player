@@ -112,8 +112,11 @@ impl Drop for TestAudioFiles {
     }
 }
 
+/// Silence with the sample rate of a CD. FFmpeg 6 reads WAV files in pieces of
+/// 2048 samples, which is a quarter of a second at 8 kHz: too coarse a clock for
+/// files this short.
 fn write_wav(path: &Path, seconds: u32) {
-    let pcm_length = 8_000_u32 * 2 * seconds;
+    let pcm_length = 44_100_u32 * 2 * seconds;
     let mut wav = Vec::new();
     wav.extend(b"RIFF");
     wav.extend((36 + pcm_length).to_le_bytes());
@@ -121,8 +124,8 @@ fn write_wav(path: &Path, seconds: u32) {
     wav.extend(16_u32.to_le_bytes());
     wav.extend(1_u16.to_le_bytes());
     wav.extend(1_u16.to_le_bytes());
-    wav.extend(8_000_u32.to_le_bytes());
-    wav.extend(16_000_u32.to_le_bytes());
+    wav.extend(44_100_u32.to_le_bytes());
+    wav.extend(88_200_u32.to_le_bytes());
     wav.extend(2_u16.to_le_bytes());
     wav.extend(16_u16.to_le_bytes());
     wav.extend(b"data");
@@ -408,7 +411,9 @@ fn settings_import_and_undo_preserve_native_stream_position_pause_and_other_filt
 #[test]
 #[ignore = "requires the native libmpv runtime; uses null audio output"]
 fn native_equalizer_folder_gain_and_sleep_timer_preserve_filters_and_pause_at_track_end() {
-    use player_application::{EqualizerSettings, GainGrouping, LoudnessValue, SleepMode};
+    use player_application::{
+        loudness_group_key, EqualizerSettings, GainGrouping, LoudnessValue, SleepMode,
+    };
     let files = TestAudioFiles::new();
     let mut native = MpvEngine::new(&[]).expect("Install the project libmpv runtime");
     native.set_property("ao", "null").unwrap();
@@ -443,7 +448,10 @@ fn native_equalizer_folder_gain_and_sleep_timer_preserve_filters_and_pause_at_tr
                 gain: 2.,
                 peak: 0.5,
                 grouping: GainGrouping::Folder,
-                group_key: Some(files.directory.to_string_lossy().into_owned()),
+                group_key: Some(loudness_group_key(
+                    &files.tracks()[0],
+                    GainGrouping::Folder,
+                )),
             }],
         })
         .unwrap();

@@ -20,6 +20,8 @@
   message names the folder.
 - While nothing plays, the app no longer keeps the processor busy, and it saves
   the library only when something has changed.
+- A song started by hand has its own loudness from the first moment, even with
+  thousands of songs in the queue.
 
 ## [0.5.1] - 2026-12-16
 

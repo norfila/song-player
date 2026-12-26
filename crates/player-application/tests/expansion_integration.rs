@@ -67,6 +67,7 @@ struct Engine {
     events: VecDeque<AudioEvent>,
     commands: Vec<Vec<String>>,
     filters: BTreeMap<String, String>,
+    loaded_with: BTreeMap<String, String>,
 }
 struct Audio(Arc<Mutex<Engine>>);
 impl AudioPort for Audio {
@@ -77,6 +78,7 @@ impl AudioPort for Audio {
             .push(args.iter().map(|s| s.to_string()).collect());
         match args {
             ["loadfile", _, "replace"] => {
+                engine.loaded_with = engine.filters.clone();
                 engine.properties.extend(
                     [
                         ("playlist-pos", "0"),
@@ -390,6 +392,43 @@ fn equalizer_and_analyzed_folder_gain_own_only_their_filters() {
         })
         .is_err());
     assert_eq!(service.state.settings.gain_grouping, GainGrouping::Folder);
+}
+
+#[test]
+fn a_song_is_loaded_with_its_own_loudness_and_not_with_that_of_the_one_before() {
+    let (mut service, engine) = create(Memory::default());
+    load(&mut service);
+    service
+        .ingest(vec![track("c")], vec![], "library", vec![])
+        .unwrap();
+    let value = |id: &str, gain: f64| LoudnessValue {
+        track_id: id.into(),
+        gain,
+        peak: 0.5,
+        grouping: GainGrouping::Track,
+        group_key: None,
+    };
+    service
+        .dispatch(PlayerCommand::SetLoudnessValues {
+            values: vec![value("a", 3.), value("b", -6.)],
+        })
+        .unwrap();
+    service
+        .dispatch(PlayerCommand::SetReplayGain { enabled: true })
+        .unwrap();
+    let mut loaded_with = |id: &str| {
+        service
+            .dispatch(PlayerCommand::PlayTracks {
+                track_ids: vec![id.into()],
+                order_mode: None,
+            })
+            .unwrap();
+        let filters = &engine.lock().unwrap().loaded_with;
+        filters.get("@songplayer-replaygain").cloned()
+    };
+    assert!(loaded_with("a").unwrap().contains("=3.0000dB"));
+    assert!(loaded_with("b").unwrap().contains("=-6.0000dB"));
+    assert_eq!(loaded_with("c"), None);
 }
 
 #[test]

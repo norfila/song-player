@@ -964,9 +964,15 @@ impl PlayerService {
                 .as_ref()
                 .is_some_and(|t| matches!(t.mode, SleepMode::Track | SleepMode::Queue));
         let saved_position = self.position;
+        if restart {
+            self.engine()?.set_property("pause", "yes")?;
+        }
+        // The loudness comes first: mpv prepares the start of a song as soon as it
+        // is loaded, while a long queue is still being added behind it. If setting
+        // it fails, the song plays all the same.
+        let loudness = self.apply_current_gain();
         let engine = self.engine()?;
         if restart {
-            engine.set_property("pause", "yes")?;
             engine.command(&["loadfile", &current.track.path, "replace"])?;
         } else {
             engine.command(&["playlist-clear"])?;
@@ -996,8 +1002,7 @@ impl PlayerService {
                 None
             };
         }
-        self.apply_current_gain()?;
-        Ok(())
+        loudness
     }
     fn start_current(&mut self) -> AppResult<()> {
         self.position = 0.;

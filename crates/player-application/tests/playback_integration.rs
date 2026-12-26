@@ -822,6 +822,17 @@ fn restore_waits_for_play_and_resumes_at_saved_position() {
 }
 
 #[test]
+fn a_song_plays_even_if_its_loudness_cannot_be_set() {
+    let (mut service, engine) = create(MemoryStore::default());
+    engine.lock().unwrap().fail_property_once = Some("replaygain".into());
+    service
+        .ingest(vec![track(1)], vec![], "play", vec![])
+        .unwrap_err();
+    assert_eq!(service.playback().status, "playing");
+    assert_eq!(engine.lock().unwrap().properties["pause"], "no");
+}
+
+#[test]
 fn stale_engine_properties_cannot_advance_or_seek_before_file_loaded() {
     let mut state = SavedState::default();
     state.sessions[0].append((1..=3).map(track).collect());

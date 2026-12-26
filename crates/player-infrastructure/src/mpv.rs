@@ -13,6 +13,7 @@ const MPV_FORMAT_NODE: c_int = 6;
 const MPV_FORMAT_NODE_ARRAY: c_int = 7;
 const MPV_FORMAT_NODE_MAP: c_int = 8;
 const MPV_FORMAT_STRING: c_int = 1;
+const MPV_ERROR_OPTION_NOT_FOUND: c_int = -5;
 const MPV_EVENT_NONE: c_int = 0;
 const MPV_EVENT_END_FILE: c_int = 7;
 const MPV_EVENT_FILE_LOADED: c_int = 8;
@@ -197,7 +198,7 @@ impl MpvEngine {
             ));
         }
         let engine = Self { handle, api };
-        for (name, value) in [
+        for (option, value) in [
             ("config", "no"),
             ("terminal", "no"),
             ("input-default-bindings", "no"),
@@ -210,12 +211,16 @@ impl MpvEngine {
             ("ytdl", "no"),
             ("gapless-audio", "weak"),
         ] {
-            let name = cstring(name)?;
+            let name = cstring(option)?;
             let value = cstring(value)?;
             let status = unsafe {
                 (engine.api.set_option_string)(engine.handle, name.as_ptr(), value.as_ptr())
             };
-            if status < 0 {
+            // Both belong to Lua scripts inside mpv. A libmpv built without Lua
+            // does not know them, and then there is nothing to switch off.
+            let script_not_built =
+                status == MPV_ERROR_OPTION_NOT_FOUND && matches!(option, "osc" | "ytdl");
+            if status < 0 && !script_not_built {
                 return Err(engine.api.error(status));
             }
         }

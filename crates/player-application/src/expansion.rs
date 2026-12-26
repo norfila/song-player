@@ -129,7 +129,13 @@ impl Default for GlobalSearchSettings {
     fn default() -> Self {
         Self {
             enabled: false,
-            binding: "Ctrl+Alt+Space".into(),
+            // On a Mac, Cmd + Alt + Space opens the search window of the Finder.
+            binding: if cfg!(target_os = "macos") {
+                "Ctrl+Shift+Space"
+            } else {
+                "Ctrl+Alt+Space"
+            }
+            .into(),
         }
     }
 }

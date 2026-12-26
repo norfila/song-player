@@ -88,3 +88,12 @@ test('expanded preference bounds reject invalid analysis, equalizer and global s
     assert.throws(() => parseSettingsDocument(document({ device: { outputDevice: 'auto', globalSearch: { enabled: true, binding } } })));
   }
 });
+
+test('a file with every setting from Windows can be read on a Mac', () => {
+  const file = document({ shortcuts: DEFAULT_SHORTCUTS, device: { outputDevice: 'auto', globalSearch: { enabled: true, binding: 'Ctrl+Alt+Space' } } });
+  const mac = parseSettingsDocument(file, true);
+  assert.equal(mac.sections.shortcuts.toggleQueue, 'Ctrl+Alt+KeyU');
+  assert.deepEqual(mac.sections.device, { outputDevice: 'auto', globalSearch: { enabled: true, binding: 'Ctrl+Shift+Space' } });
+  assert.deepEqual(parseSettingsDocument(file).sections, file.sections);
+  assert.equal(parseSettingsDocument(mac).sections.shortcuts.toggleQueue, 'Ctrl+Alt+KeyU');
+});

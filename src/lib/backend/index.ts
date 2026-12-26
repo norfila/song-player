@@ -2,7 +2,7 @@ import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { AppSnapshot, AudioDevice, DefaultAppStatus, ImportMode, Playback, PlayerCommand } from './types';
-import { DEFAULT_SHORTCUTS } from '../shortcuts';
+import { defaultGlobalSearch, DEFAULT_SHORTCUTS } from '../shortcuts';
 import { DEFAULT_APPEARANCE } from '../theme';
 import type { SettingsDocument, TransferSection } from '../settings-transfer';
 
@@ -23,7 +23,7 @@ function previewSnapshot(): AppSnapshot {
     tracks: [], libraryTrackIds: [], libraryFolders: [], excludedFolders: [], playlists: [],
     sessions: [{ id: 'preview', name: '', entries: [], currentEntryId: null, position: 0, repeat: 'off', orderMode: 'manual' }],
     activeSessionId: 'preview',
-    settings: { language: 'de', volume: 75, muted: false, outputDevice: 'auto', replayGain: false, loudnessNormalization: false, closeToTray: false, defaultAppReminder: true, defaultAppHintSeen: false, appearance: structuredClone(DEFAULT_APPEARANCE), openExternalNowPlaying: true, suggestExternalFolders: true, seekbarStyle: 'line', statistics: { enabled: true, percent: 50, seconds: 240 }, equalizer: { enabled: false, bands: [0, 0, 0, 0, 0], preamp: 0 }, gainGrouping: 'track', globalSearch: { enabled: false, binding: 'Ctrl+Alt+Space' }, shortcuts: { ...DEFAULT_SHORTCUTS }, panelWidths: { sidebar: 220, queue: 310 } },
+    settings: { language: 'de', volume: 75, muted: false, outputDevice: 'auto', replayGain: false, loudnessNormalization: false, closeToTray: false, defaultAppReminder: true, defaultAppHintSeen: false, appearance: structuredClone(DEFAULT_APPEARANCE), openExternalNowPlaying: true, suggestExternalFolders: true, seekbarStyle: 'line', statistics: { enabled: true, percent: 50, seconds: 240 }, equalizer: { enabled: false, bands: [0, 0, 0, 0, 0], preamp: 0 }, gainGrouping: 'track', globalSearch: { enabled: false, binding: defaultGlobalSearch() }, shortcuts: { ...DEFAULT_SHORTCUTS }, panelWidths: { sidebar: 220, queue: 310 } },
     playback: { sequence: 0, status: 'stopped', position: 0, duration: 0, volume: 75, muted: false, currentEntryId: null, trackId: null, sessionId: 'preview' },
     engine: { available: false, version: '', error: 'desktop_only' }, warnings: [], settingsUndoAvailable: false, favoriteTrackIds: [], sleepTimer: null, loudnessValues: [],
   };

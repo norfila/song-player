@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, findShortcutAction, formatShortcut, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts } from './shortcuts.ts';
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, adaptShortcuts, defaultGlobalSearch, findShortcutAction, formatShortcut, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts } from './shortcuts.ts';
 
 const key = (code, modifiers = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...modifiers });
 
@@ -65,4 +65,41 @@ test('display labels remove DOM prefixes and distinguish numpad codes', () => {
   assert.equal(formatShortcut('Alt+Digit1'), 'Alt + 1');
   assert.equal(formatShortcut('Numpad1'), 'Num 1');
   assert.equal(formatShortcut(''), '');
+});
+
+test('on a Mac, Cmd takes the place of Ctrl', () => {
+  assert.equal(shortcutFromEvent(key('KeyO', { metaKey: true, shiftKey: true }), true), 'Ctrl+Shift+KeyO');
+  assert.equal(findShortcutAction(key('KeyO', { metaKey: true }), null, true), 'openFiles');
+  assert.equal(findShortcutAction(key('KeyO', { ctrlKey: true }), null, true), null);
+  assert.equal(findShortcutAction(key('Space'), null, true), 'playPause');
+  assert.equal(findShortcutAction(key('KeyU', { metaKey: true, altKey: true }), null, true), 'toggleQueue');
+  assert.equal(validateShortcut(shortcutFromEvent(key('KeyK', { ctrlKey: true }), true), true), 'reserved');
+});
+
+test('on a Mac, shortcuts are shown with the signs of its menus', () => {
+  assert.equal(formatShortcut('Ctrl+Shift+KeyO', true), '⇧⌘O');
+  assert.equal(formatShortcut('Ctrl+Alt+KeyU', true), '⌥⌘U');
+  assert.equal(formatShortcut('Ctrl+ArrowLeft', true), '⌘←');
+  assert.equal(formatShortcut('Space', true), 'Space');
+  assert.equal(formatShortcut('', true), '');
+});
+
+test('on a Mac, what the system and its menus use cannot be assigned', () => {
+  assert.deepEqual(validateShortcuts(resolveShortcuts(null, true), true), []);
+  assert.equal(validateShortcut(defaultGlobalSearch(true), true), null);
+  for (const binding of ['Ctrl+Shift+KeyQ', 'Ctrl+Space', 'Ctrl+Alt+Space', 'Ctrl+KeyC', 'Ctrl+KeyW', 'Ctrl+Comma', 'Alt+F4']) {
+    assert.equal(validateShortcut(binding, true), 'reserved', binding);
+  }
+  assert.equal(validateShortcut('Ctrl+Shift+KeyQ'), null);
+});
+
+test('shortcuts from Windows become usable on a Mac and stay as they are elsewhere', () => {
+  const windows = { ...DEFAULT_SHORTCUTS, playPause: 'Ctrl+KeyM', next: 'Ctrl+KeyE' };
+  const mac = adaptShortcuts(windows, true);
+  assert.equal(mac.toggleQueue, 'Ctrl+Alt+KeyU');
+  assert.equal(mac.playPause, 'Space');
+  assert.equal(mac.next, 'Ctrl+KeyE');
+  assert.deepEqual(validateShortcuts(mac, true), []);
+  assert.equal(adaptShortcuts({ ...windows, next: 'Ctrl+Alt+KeyU' }, true).toggleQueue, '');
+  assert.deepEqual(adaptShortcuts(windows), windows);
 });

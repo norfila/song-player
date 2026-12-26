@@ -90,6 +90,8 @@ const NORMALIZATION_LABEL: &str = "@songplayer-loudness";
 const NORMALIZATION_FILTER: &str =
     "@songplayer-loudness:lavfi=[dynaudnorm=f=150:g=15:p=0.95:m=10:r=0.16:n=1:t=0.001]";
 
+/// `Ctrl` stands for the main modifier: on a Mac that is Cmd, so saved and
+/// exported shortcuts look the same everywhere.
 pub const DEFAULT_SHORTCUTS: [(&str, &str); 11] = [
     ("playPause", "Space"),
     ("previous", "Ctrl+ArrowLeft"),
@@ -100,7 +102,15 @@ pub const DEFAULT_SHORTCUTS: [(&str, &str); 11] = [
     ("addFolder", "Ctrl+Shift+KeyO"),
     ("search", "Ctrl+KeyF"),
     ("nowPlaying", "Ctrl+Shift+KeyP"),
-    ("toggleQueue", "Ctrl+Shift+KeyQ"),
+    // Cmd + Shift + Q logs the user out of a Mac.
+    (
+        "toggleQueue",
+        if cfg!(target_os = "macos") {
+            "Ctrl+Alt+KeyU"
+        } else {
+            "Ctrl+Shift+KeyQ"
+        },
+    ),
     ("quit", "Ctrl+KeyQ"),
 ];
 

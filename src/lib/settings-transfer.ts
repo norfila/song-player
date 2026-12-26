@@ -1,6 +1,7 @@
 import { validateAppearance } from './theme.ts';
 import type { AppearanceSettings } from './theme.ts';
-import { resolveShortcuts, SHORTCUT_ACTIONS, validateShortcut, validateShortcuts } from './shortcuts.ts';
+import { isMac } from './platform.ts';
+import { adaptShortcuts, defaultGlobalSearch, resolveShortcuts, SHORTCUT_ACTIONS, validateShortcut, validateShortcuts } from './shortcuts.ts';
 import type { EqualizerSettings, GainGrouping, GlobalSearchSettings, StatisticsSettings } from './backend/expansion-types';
 
 export const TRANSFER_SECTIONS = ['general', 'appearance', 'audio', 'shortcuts', 'layout', 'device', 'library'] as const;
@@ -30,7 +31,7 @@ const bytes = (value: string) => new TextEncoder().encode(value).length;
 const invalid = (): never => { throw new Error('invalid_settings_file'); };
 
 /** Validate before displaying an import review; the native layer validates again on apply. */
-export function parseSettingsDocument(value: unknown): SettingsDocument {
+export function parseSettingsDocument(value: unknown, mac = isMac): SettingsDocument {
   if (!object(value) || value.format !== 'song-player-settings' || value.version !== 1 || !object(value.sections)
     || !keysOnly(value, ['format', 'version', 'exportedAt', 'sections']) || bytes(JSON.stringify(value)) > 2 * 1024 * 1024) return invalid();
   const sections = { ...value.sections };
@@ -52,8 +53,8 @@ export function parseSettingsDocument(value: unknown): SettingsDocument {
   if (sections.shortcuts !== undefined) {
     const item = sections.shortcuts;
     if (!object(item) || !keysOnly(item, [...SHORTCUT_ACTIONS, 'fullscreen']) || Object.values(item).some(binding => typeof binding !== 'string')) return invalid();
-    const shortcuts = resolveShortcuts(item as Record<string, string>);
-    if (validateShortcuts(shortcuts).length) return invalid();
+    const shortcuts = adaptShortcuts(resolveShortcuts(item as Record<string, string>, mac), mac);
+    if (validateShortcuts(shortcuts, mac).length) return invalid();
     sections.shortcuts = shortcuts;
   }
   if (sections.layout !== undefined) {
@@ -63,7 +64,9 @@ export function parseSettingsDocument(value: unknown): SettingsDocument {
   if (sections.device !== undefined) {
     const item = sections.device;
     if (!object(item) || !keysOnly(item, ['outputDevice', 'globalSearch']) || typeof item.outputDevice !== 'string' || !item.outputDevice.trim() || bytes(item.outputDevice) > 1024 || /[\u0000-\u001f\u007f-\u009f]/.test(item.outputDevice)) return invalid();
-    if (item.globalSearch !== undefined && (!object(item.globalSearch) || !keysOnly(item.globalSearch, ['enabled', 'binding']) || !boolean(item.globalSearch.enabled) || typeof item.globalSearch.binding !== 'string' || validateShortcut(item.globalSearch.binding) || !/^(Ctrl\+|Alt\+)/.test(item.globalSearch.binding) || item.globalSearch.binding === 'Ctrl+KeyF')) return invalid();
+    if (item.globalSearch !== undefined && (!object(item.globalSearch) || !keysOnly(item.globalSearch, ['enabled', 'binding']) || !boolean(item.globalSearch.enabled) || typeof item.globalSearch.binding !== 'string' || validateShortcut(item.globalSearch.binding, false) || !/^(Ctrl\+|Alt\+)/.test(item.globalSearch.binding) || item.globalSearch.binding === 'Ctrl+KeyF')) return invalid();
+    const search = item.globalSearch as GlobalSearchSettings | undefined;
+    if (search && validateShortcut(search.binding, mac)) sections.device = { ...item, globalSearch: { ...search, binding: defaultGlobalSearch(mac) } };
   }
   if (sections.library !== undefined) {
     const item = sections.library;

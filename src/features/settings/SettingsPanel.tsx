@@ -9,6 +9,7 @@ import type { DefaultAppStatus } from '../../lib/backend';
 import type { AppSnapshot, AudioDevice, PlayerCommand } from '../../lib/backend/types';
 import type { AppearanceSettings } from '../../lib/theme';
 import { basename } from '../../lib/format';
+import { platform } from '../../lib/platform';
 import { findShortcutAction, formatShortcut, resolveShortcuts, SHORTCUT_ACTIONS } from '../../lib/shortcuts';
 import { version } from '../../../package.json';
 import './settings-navigation.css';
@@ -128,7 +129,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
 
   const entries = useMemo<SearchEntry[]>(() => {
     const entry = (id: string, entryCategory: Category, title: string, description: string, keyword: string, focusSelector?: string): SearchEntry => ({
-      id, category: entryCategory, title: t(title), description: t(description), keywords: t(`settingsNav.keywords.${keyword}`), focusSelector,
+      id, category: entryCategory, title: t(title, platform), description: t(description, platform), keywords: t(`settingsNav.keywords.${keyword}`, platform), focusSelector,
     });
     return [
       entry('language', 'general', 'settings.language', 'settings.languageDescription', 'language'),

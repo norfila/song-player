@@ -409,6 +409,14 @@ fn library_candidates(
         }
     }
     if let Some(parent) = executable.as_deref().and_then(Path::parent) {
+        // The program of a Mac app is in Contents/MacOS, its libraries are signed
+        // together with it in Contents/Frameworks.
+        #[cfg(target_os = "macos")]
+        if let Some(contents) = parent.parent() {
+            for name in names {
+                candidates.push(contents.join("Frameworks").join(name));
+            }
+        }
         for name in names {
             candidates.push(parent.join(name));
             candidates.push(parent.join("resources/mpv").join(name));
@@ -499,6 +507,8 @@ mod tests {
         let expected = [
             resources.join(name),
             explicit.join(name),
+            #[cfg(target_os = "macos")]
+            folder.path().join("Frameworks").join(name),
             program.join(name),
             program.join("resources/mpv").join(name),
             PathBuf::from(name),

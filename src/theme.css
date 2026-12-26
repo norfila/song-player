@@ -16,8 +16,8 @@
   --selection: #30483B;
   --success: #9DD2AB;
   --error: #EBAEA7;
-  --font-family: 'DM Sans', 'Segoe UI', sans-serif;
-  --heading-font: 'Manrope', 'Segoe UI', sans-serif;
+  --font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+  --heading-font: 'Manrope', 'Segoe UI', system-ui, sans-serif;
   --font-scale: 1;
   --radius: 8px;
   --spacing: 1;

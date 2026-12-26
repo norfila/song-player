@@ -106,11 +106,11 @@ export function buildThemeVariables(themeValue: ThemeDefinition): Record<string,
     variables[`--${cssKey}`] = theme.colors[key];
   }
   const families = {
-    system: "'Segoe UI', system-ui, sans-serif", sans: "'DM Sans', 'Segoe UI', sans-serif",
-    serif: "Georgia, 'Times New Roman', serif", mono: "'Cascadia Code', Consolas, monospace",
+    system: "'Segoe UI', system-ui, sans-serif", sans: "'DM Sans', 'Segoe UI', system-ui, sans-serif",
+    serif: "Georgia, 'Times New Roman', serif", mono: "'Cascadia Code', Consolas, ui-monospace, monospace",
   };
   variables['--font-family'] = families[theme.fontFamily];
-  variables['--heading-font'] = theme.fontFamily === 'sans' ? "'Manrope', 'Segoe UI', sans-serif" : families[theme.fontFamily];
+  variables['--heading-font'] = theme.fontFamily === 'sans' ? "'Manrope', 'Segoe UI', system-ui, sans-serif" : families[theme.fontFamily];
   variables['--font-scale'] = String(theme.fontScale);
   variables['--radius'] = `${theme.radius}px`;
   variables['--spacing'] = String(theme.spacing);

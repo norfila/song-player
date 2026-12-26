@@ -62,7 +62,7 @@
     "macOS": {
       "signingIdentity": "-",
       "entitlements": "./Entitlements.plist",
-      "minimumSystemVersion": "13.1",
+      "minimumSystemVersion": "14.4",
       "frameworks": [
         "./resources/mpv/libmpv.dylib",
         "./resources/mpv/libavcodec.dylib",

@@ -729,10 +729,15 @@ pub fn write_gain_tags(path: &Path, result: GainResult, album: bool) -> Result<(
             "ReplayGain metadata verification failed",
         ));
     }
-    OpenOptions::new()
-        .write(true)
-        .open(&temporary.path)?
-        .sync_all()?;
+    let copy = OpenOptions::new().write(true).open(&temporary.path)?;
+    // A copy counts as created now, but this one takes the place of the song.
+    // Some disks know no such date, which is no reason to fail.
+    #[cfg(target_os = "macos")]
+    if let Ok(created) = fs::metadata(path).and_then(|song| song.created()) {
+        use std::os::macos::fs::FileTimesExt;
+        let _ = copy.set_times(fs::FileTimes::new().set_created(created));
+    }
+    copy.sync_all()?;
     fs::rename(&temporary.path, path)?;
     Ok(())
 }
@@ -890,6 +895,41 @@ mod tests {
         assert!(output.status.success());
         assert!(output.stdout.iter().any(|byte| *byte != 0), "Only silence");
         Sha256::digest(output.stdout).to_vec()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_song_keeps_its_rights_and_dates_when_tags_are_written() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let song = directory.path().join("Song.mp3");
+        fs::write(&song, mp3_tone()).unwrap();
+        fs::set_permissions(&song, fs::Permissions::from_mode(0o640)).unwrap();
+        #[cfg(target_os = "macos")]
+        let created = {
+            use std::os::macos::fs::FileTimesExt;
+            let created = UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+            let times = fs::FileTimes::new().set_created(created);
+            let file = OpenOptions::new().write(true).open(&song).unwrap();
+            file.set_times(times).unwrap();
+            created
+        };
+        let result = GainResult {
+            gain: -3.25,
+            peak: 0.9,
+        };
+        write_gain_tags(&song, result, false).unwrap();
+        let after = fs::metadata(&song).unwrap();
+        assert_eq!(after.permissions().mode() & 0o777, 0o640);
+        #[cfg(target_os = "macos")]
+        assert_eq!(after.created().unwrap(), created);
+
+        let written = fs::read(&song).unwrap();
+        fs::set_permissions(&song, fs::Permissions::from_mode(0o440)).unwrap();
+        assert!(write_gain_tags(&song, result, true).is_err());
+        assert_eq!(fs::read(&song).unwrap(), written, "A locked song stays");
+        let files = fs::read_dir(directory.path()).unwrap().count();
+        assert_eq!(files, 1, "No copy is left beside it");
     }
 
     #[test]

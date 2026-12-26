@@ -1,8 +1,9 @@
 # Song Player
 
-Local audio player for Windows, version **0.5.1**. Tauri 2 and React provide the
-interface; Rust manages playback, library, playlists and queues. Native audio
-output is handled by libmpv. Audio files stay where they are stored.
+Local audio player for Windows, macOS and Linux, version **0.5.1**. Tauri 2 and
+React provide the interface; Rust manages playback, library, playlists and
+queues. Native audio output is handled by libmpv. Audio files stay where they
+are stored.
 
 ![Song Player library view with the active queue and the player bar](assets/library.png)
 
@@ -16,12 +17,12 @@ output is handled by libmpv. Audio files stay where they are stored.
   reorder entries, play next, and pause by sleep timer.
 - **Playlists and favorites**: pin playlists to the sidebar, give them an icon
   or image, import M3U/M3U8 and export M3U8.
-- **Now Playing view** with cover and controls, plus Windows media controls,
-  media keys and a tray menu.
+- **Now Playing view** with cover and controls, plus the media controls of the
+  system, media keys and a tray menu.
 - **Loudness matching and equalizer**: ReplayGain analysis per track, album or
   folder, and a five-band equalizer with presets.
-- **Quick search** with typo tolerance for tracks and actions, optionally from
-  anywhere in Windows through a global shortcut.
+- **Quick search** with typo tolerance for tracks and actions, on Windows and
+  macOS optionally from any other program through a global shortcut.
 - **Listening statistics** by month, year and all time. The history stays
   local, can be exported or deleted, and recording can be turned off.
 - **Audio editor**: select a part on the waveform, preview it and export it as
@@ -39,40 +40,76 @@ The screenshots show demo data.
 
 ## Install
 
-Download `song-player-<version>-windows-x64-setup.exe` from the
-[latest release](https://github.com/norfila/song-player/releases/latest) and run
-it. It installs for your user account only.
+From the [latest release](https://github.com/norfila/song-player/releases/latest).
+There is no automatic updater. To update, install the newer version the same
+way; your library, playlists and settings are kept.
 
-Made for 64-bit Windows and tested on Windows 11. The installer is not signed,
-so Windows may warn before the first start: choose **More info**, then **Run
-anyway**. The app needs Microsoft's WebView2, which Windows 11 includes; if it is
-missing, the installer downloads it.
+**Windows** (64-bit, tested on Windows 11): download
+`song-player-<version>-windows-x64-setup.exe` and run it. It installs for your
+user account only. The installer is not signed, so Windows may warn before the
+first start: choose **More info**, then **Run anyway**. The app needs
+Microsoft's WebView2, which Windows 11 includes; if it is missing, the installer
+downloads it.
 
-There is no automatic updater. To update, run the installer of the newer
-version; your library, playlists and settings are kept.
+**macOS** (14.4 or newer, Apple silicon and Intel), after version 0.5.1:
+
+1. Open `song-player-<version>-macos-universal.dmg` and drag Song Player into
+   the Applications folder.
+2. Start it. macOS blocks the first start, because the app is not registered
+   with Apple. Click **Done**, not **Move to Trash**.
+3. Open System Settings → Privacy & Security, scroll down and click **Open
+   Anyway**. This is needed once for each version you download.
+
+It was tried on macOS 27 with Apple silicon, but not on an Intel Mac or an older
+macOS.
+
+**Linux** (Ubuntu 24.04, Debian 13 or newer), after version 0.5.1:
+
+- `-linux-x64.deb` is for most computers, `-linux-arm64.deb` for those with an
+  ARM processor.
+- Install it from the folder it is in, for example:
+  `sudo apt install ./song-player-<version>-linux-x64.deb`
+
+It has not been tried by hand on Linux yet.
 
 ## Build from source
 
 Requirements for a fresh checkout:
 
 - Node.js 22.12 or newer and npm.
-- Rust stable with the target `x86_64-pc-windows-msvc`.
-- Visual Studio Build Tools with **Desktop development with C++**, MSVC and a
-  Windows SDK.
-- Microsoft Edge WebView2 Runtime for the Tauri interface.
+- Rust stable.
+- **Windows**: the Rust target `x86_64-pc-windows-msvc`, Visual Studio Build
+  Tools with **Desktop development with C++**, MSVC and a Windows SDK, and the
+  Microsoft Edge WebView2 Runtime for the Tauri interface.
+- **macOS**: Xcode's command line tools (`xcode-select --install`) and Python
+  3.10 or newer, which is needed once to build libmpv.
+- **Linux**, with the package names of Ubuntu and Debian: `build-essential
+  libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libdbus-1-dev libmpv2
+  ffmpeg`.
 
-The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
-describe how to install the Windows tools. The Node requirement matches the
+The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) describe
+how to install the tools for each system. The Node requirement matches the
 [Vite](https://vite.dev/guide/) version used here.
 
-In the project directory, in PowerShell:
+In the project directory, on Windows in PowerShell:
 
 ```powershell
 npm install
 powershell -File .\scripts\setup-mpv.ps1
 powershell -File .\scripts\setup-ffmpeg.ps1
-npm exec -- tauri dev
+npm run desktop
 ```
+
+On macOS:
+
+```sh
+npm install
+node scripts/build-mpv.mjs
+npm run desktop
+```
+
+On Linux only `npm install` and `npm run desktop`; libmpv and FFmpeg come from
+the system.
 
 In a project that is already set up, `npm run desktop` is enough. The command
 uses an existing local toolchain automatically. `npm run desktop:build` creates
@@ -82,8 +119,8 @@ The first Rust build downloads its Cargo dependencies. Tauri starts the Vite
 development server automatically. `npm run dev` alone shows the interface in
 the browser; real audio playback and file access need the desktop window.
 
-If a project-local Rust/MSVC toolchain was set up under `.tools`, it can be
-used through the helper:
+If a project-local Rust/MSVC toolchain was set up under `.tools` on Windows, it
+can be used through the helper:
 
 ```powershell
 powershell -File .\scripts\desktop.ps1 dev
@@ -100,72 +137,82 @@ The helpers detect existing local tools; they do not install a toolchain.
 `.tools` is not distributed with the source code. Without local tools they use
 the regularly installed toolchain.
 
-## libmpv runtime
+## libmpv and FFmpeg
 
-`scripts/setup-mpv.ps1` downloads the pinned Windows x64 build
+libmpv plays the songs. A separate FFmpeg program does the analysis, the
+waveform, and the preview and export of the audio editor.
+
+**Windows**: `scripts/setup-mpv.ps1` downloads the pinned x64 build
 `mpv-dev-x86_64-20261111-git-bcde6b93cc.7z` from shinchiro, verifies archive and
 DLL against recorded SHA256 values and places `libmpv-2.dll` under
 `src-tauri/resources/mpv/`. This provider is named on the
 [mpv installation page](https://mpv.io/installation/). The script needs Windows
 `tar.exe`; a libmpv SDK or a system-wide mpv installation is not required for
-compiling.
+compiling. The DLL is packaged as an app resource. Build provenance and checksums
+are in `src-tauri/resources/mpv/build-manifest.json`.
+`scripts/setup-ffmpeg.ps1` verifies archive and program against fixed SHA256
+values and installs FFmpeg under `src-tauri/resources/ffmpeg/`.
 
-The DLL is packaged as an app resource. Build provenance and checksums are in
-`src-tauri/resources/mpv/build-manifest.json`; license notices in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+**macOS**: `scripts/build-mpv.mjs` builds libmpv 0.36.0 and FFmpeg 6.1.7 from
+their sources, for Apple silicon and Intel and for sound only. It takes a few
+minutes. The sources and three small build tools are downloaded into
+`target/mpv/` and checked against recorded SHA256 values. The result is in
+`src-tauri/macos/runtime/` and is packaged with the app.
 
-A compatible runtime of your own can be specified through
-`SONG_PLAYER_MPV_PATH`, either as a library file or as a folder. The bundled
-runtime takes precedence. On macOS/Linux a matching `libmpv.2.dylib` or
-`libmpv.so.2` and its native dependencies have to be provided separately.
+**Linux**: the app uses the libmpv and FFmpeg of the system, and its package
+asks for both.
 
-Analysis, waveform, editor preview and export additionally use a separately
-bundled FFmpeg program. `scripts/setup-ffmpeg.ps1` verifies archive and program
-against fixed SHA256 values and installs the Windows x64 runtime under
-`src-tauri/resources/ffmpeg/`. Other platforms need a matching native FFmpeg
-runtime; packaging has not been verified there yet.
+A compatible libmpv of your own can be specified through
+`SONG_PLAYER_MPV_PATH`, either as a library file or as a folder, and on macOS and
+Linux an FFmpeg program through `SONG_PLAYER_FFMPEG_PATH`. On Windows the bundled
+libmpv takes precedence.
 
-## Testing and building the Windows package
+License notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-```powershell
-. .\scripts\toolchain.ps1
+## Testing
+
+```
+npm run typecheck
 npm run build
-cargo test
-cargo check -p song-player
 npm run test:ui
 npm run test:locales
+cargo test --workspace
 ```
 
-The native playback tests are ignored by default because they need a libmpv
-runtime. Once it is set up, they can be run explicitly with null audio output,
-without sound on the speakers:
+With a local toolchain under `.tools`, run `. .\scripts\toolchain.ps1` first,
+also for the release below.
 
-```powershell
-cargo test -p player-infrastructure native_engine -- --ignored --nocapture
-cargo test -p player-application --test native_playback -- --ignored --nocapture
+The tests that play and edit songs are ignored by default because they need
+libmpv and FFmpeg. Once both are set up, they run without sound on the speakers:
+
+```
+cargo test --workspace -- --include-ignored
 ```
 
-With both runtimes set up,
-`cargo test --workspace --offline -- --include-ignored` additionally runs all
-FFmpeg analysis, metadata and export tests.
+They read, cut and play a small sound file of every kind the app offers. On
+Linux one of them needs the German number format (`sudo locale-gen de_DE.UTF-8`).
 
-A Windows x64 NSIS installer is built with:
+## Building the files for a release
 
-```powershell
-powershell -File .\scripts\desktop.ps1 build --bundles nsis
+```
+npm run release
 ```
 
-With a regularly installed toolchain the equivalent command is
-`npm exec -- tauri build --bundles nsis`. Tauri prints the path of the finished
-installer at the end of the build; it is normally under
-`target/release/bundle/nsis/`. The first build may download the NSIS build
-tools.
+This makes what is offered for download, for the system it runs on, in
+`target/publish/files`, with the license texts of everything that is built in:
+
+- **Windows**: an installer. The first build may download the NSIS build tools.
+- **macOS**: a disk image for both kinds of processor, and the source code of
+  libmpv and FFmpeg that has to be offered with it. It needs Rust's parts for
+  both: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+- **Linux**: a package for Debian and Ubuntu, for the kind of processor it is
+  built on. It runs on the system it was built on and newer ones.
 
 ## Separate test profile
 
 By default Song Player uses the platform-specific Tauri directories for app
 data and cover cache. The database is named `song-player.sqlite`. For a test with
-separate settings and library, close running Song Player windows first:
+separate settings and library, close a running Song Player first. On Windows:
 
 ```powershell
 $env:SONG_PLAYER_DATA_DIR = Join-Path (Get-Location) '.tmp\test-profile'
@@ -180,12 +227,23 @@ normal profile:
 Remove-Item Env:SONG_PLAYER_DATA_DIR
 ```
 
+On macOS and Linux it applies to this one start:
+
+```sh
+SONG_PLAYER_DATA_DIR="$PWD/.tmp/test-profile" npm run desktop
+```
+
 ## Status and limits
 
-Windows is the first target platform. macOS and Linux are considered in the
-structure but have not been verified at runtime yet; packaging for them needs
-matching native runtimes. System media controls are currently connected on
-Windows only.
+Song Player was made on Windows; macOS and Linux came later and have been tried
+less. What is different there:
+
+- On macOS closing the window does not end the music. The settings can change
+  that.
+- On Linux the quick search cannot be opened from other programs, and which
+  formats play depends on the libmpv and FFmpeg of the system.
+- Only on Windows the app offers to become the default player. On macOS that is
+  chosen in the Finder (**Get Info → Open with**), on Linux in the file manager.
 
 Crossfade, general tag editing, A–B loops and weighted shuffle strategies are
 not implemented yet. Bit-perfect audio output is not guaranteed. Format
@@ -206,7 +264,7 @@ their data folder and export files are not picked up automatically.
 ## Privacy
 
 Song Player makes no internet connections of its own. The library, playlists,
-settings and listening history stay on your PC. Details are in the
+settings and listening history stay on your computer. Details are in the
 [privacy policy](https://norfila.com/apps/song-player/privacy/).
 
 ## License

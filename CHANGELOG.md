@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Song Player for macOS 14.4 or newer, on Apple silicon and Intel: with the menu
+  bar, shortcuts with Cmd, media keys and Control Center, opening songs from the
+  Finder, and the quick search from other programs. Closing the window does not
+  end the music there; the settings can change that.
+- Song Player for Linux, as a package for Ubuntu 24.04 and Debian 13 or newer:
+  with media keys and the player controls of the desktop, and opening songs from
+  the file manager. The quick search works inside the app only.
+- The license texts of everything that is built in come with the app, in the
+  folder `licenses`.
+
+### Fixed
+
+- The songs of a music folder that cannot be read stay in the library, and a
+  message names the folder.
+
 ## [0.5.1] - 2026-12-16
 
 ### Changed

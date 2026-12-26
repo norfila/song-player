@@ -795,6 +795,16 @@ mod tests {
         fs::hard_link(&original, &link).unwrap();
         #[cfg(windows)]
         assert!(reject_source_output(&original, &link).is_err());
+        // Elsewhere a finished copy takes over the name, and the song under its
+        // other name stays as it is.
+        #[cfg(not(windows))]
+        {
+            assert!(reject_source_output(&original, &link).is_ok());
+            let copy = sibling(&link).unwrap();
+            fs::write(&copy.path, b"edited").unwrap();
+            fs::rename(&copy.path, &link).unwrap();
+            assert_eq!(fs::read(&link).unwrap(), b"edited");
+        }
         assert_eq!(fs::read(original).unwrap(), b"original");
     }
     #[test]
@@ -806,32 +816,68 @@ mod tests {
     }
 
     fn runtime() -> AudioTools {
-        AudioTools::new(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../src-tauri/resources/ffmpeg/ffmpeg.exe"),
-        )
+        AudioTools::find(&[
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/ffmpeg")
+        ])
         .unwrap()
     }
-    fn tone(tool: &AudioTools, path: &Path, volume: f64, rate: u32, codec: &str) {
-        let status = tool
-            .command()
-            .args([
-                "-y",
-                "-f",
-                "lavfi",
-                "-i",
-                &format!("sine=frequency=440:sample_rate={rate}:duration=3"),
-                "-af",
-                &format!("volume={volume}"),
-                "-c:a",
-                codec,
-            ])
+    /// Three seconds of 440 Hz. Not every FFmpeg has a generator for it. Says
+    /// whether this FFmpeg can write the format.
+    fn tone(tool: &AudioTools, path: &Path, volume: f64, rate: u32, codec: &str) -> bool {
+        let samples = 3 * rate;
+        let mut wav = Vec::new();
+        wav.extend(b"RIFF");
+        wav.extend((36 + samples * 2).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16_u32.to_le_bytes());
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(rate.to_le_bytes());
+        wav.extend((rate * 2).to_le_bytes());
+        wav.extend(2_u16.to_le_bytes());
+        wav.extend(16_u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend((samples * 2).to_le_bytes());
+        for index in 0..samples {
+            let angle = std::f64::consts::TAU * 440.0 * f64::from(index) / f64::from(rate);
+            wav.extend(((angle.sin() * volume * 4096.0) as i16).to_le_bytes());
+        }
+        let source = path.with_extension("source");
+        fs::write(&source, wav).unwrap();
+        tool.command()
+            .arg("-y")
+            .arg("-i")
+            .arg(&source)
+            .args(["-c:a", codec])
             .arg(path)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
-            .unwrap();
-        assert!(status.success());
+            .unwrap()
+            .success()
+    }
+    /// About three seconds of a tone near 440 Hz as MP3, for an FFmpeg that can
+    /// only read this format: every frame sets one of its 576 frequencies.
+    fn mp3_tone() -> Vec<u8> {
+        let mut bits = String::from("11111111111110111001000011000000");
+        bits.push_str(&"0".repeat(18));
+        for _ in 0..2 {
+            // Length, six pairs of values, loudness, then all three regions with
+            // table 1, in which "1" is a pair of zeros and "0010" a zero and a one.
+            bits.push_str(&format!("{:012b}{:09b}{:08b}{:05b}", 9, 6, 200, 0));
+            bits.push_str(&format!("{:05b}{:05b}{:05b}{:010b}", 1, 1, 1, 0));
+        }
+        bits.push_str(&"111110010".repeat(2));
+        let mut frame: Vec<u8> = bits
+            .as_bytes()
+            .chunks(8)
+            .map(|byte| {
+                let byte = std::str::from_utf8(byte).unwrap();
+                u8::from_str_radix(&format!("{byte:0<8}"), 2).unwrap()
+            })
+            .collect();
+        frame.resize(144 * 128_000 / 44_100, 0);
+        frame.repeat(115)
     }
     fn audio_digest(tool: &AudioTools, path: &Path) -> Vec<u8> {
         let output = tool
@@ -842,18 +888,19 @@ mod tests {
             .output()
             .unwrap();
         assert!(output.status.success());
+        assert!(output.stdout.iter().any(|byte| *byte != 0), "Only silence");
         Sha256::digest(output.stdout).to_vec()
     }
 
     #[test]
-    #[ignore = "requires bundled pinned Windows FFmpeg runtime"]
+    #[ignore = "requires FFmpeg, on Windows the bundled one"]
     fn native_audio_tools_analyze_true_groups_and_export_precise_copies() {
         let tool = runtime();
         let directory = tempfile::tempdir().unwrap();
         let loud = directory.path().join("Über 🎵 loud.wav");
         let quiet = directory.path().join("quiet.wav");
-        tone(&tool, &loud, 4.0, 48_000, "pcm_s16le");
-        tone(&tool, &quiet, 0.1, 16_000, "pcm_s16le");
+        assert!(tone(&tool, &loud, 4.0, 48_000, "pcm_s16le"));
+        assert!(tone(&tool, &quiet, 0.1, 16_000, "pcm_s16le"));
         let original = fs::read(&loud).unwrap();
         let cancel = AtomicBool::new(false);
         let a = tool
@@ -930,18 +977,25 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires bundled pinned Windows FFmpeg runtime"]
+    #[ignore = "requires FFmpeg, on Windows the bundled one"]
     fn native_replaygain_tag_roundtrips_preserve_decoded_audio_for_supported_formats() {
         let tool = runtime();
         let directory = tempfile::tempdir().unwrap();
         for (extension, codec) in [
             ("flac", "flac"),
             ("mp3", "libmp3lame"),
+            ("mp3", ""),
             ("ogg", "libvorbis"),
             ("m4a", "aac"),
         ] {
             let path = directory.path().join(format!("Tags – Grüße.{extension}"));
-            tone(&tool, &path, 1.0, 44_100, codec);
+            if codec.is_empty() {
+                fs::write(&path, mp3_tone()).unwrap();
+            } else if !tone(&tool, &path, 1.0, 44_100, codec) {
+                assert_eq!(codec, "libmp3lame", "This FFmpeg cannot write {extension}");
+                eprintln!("This FFmpeg cannot write MP3, so only the made-up one is tried");
+                continue;
+            }
             let before = audio_digest(&tool, &path);
             write_gain_tags(
                 &path,

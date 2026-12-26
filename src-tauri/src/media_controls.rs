@@ -231,6 +231,12 @@ fn run(app: tauri::AppHandle, running: Arc<AtomicBool>, hwnd: Option<usize>) {
         if is_news(last_playback.as_ref(), &playback) {
             let shown = playback.clone();
             match tell(&app, &mut controls, move |controls| {
+                // A Mac keeps the last position when a song is stopped.
+                if cfg!(target_os = "macos") && shown == MediaPlayback::Stopped {
+                    controls.set_playback(MediaPlayback::Paused {
+                        progress: Some(MediaPosition(Duration::ZERO)),
+                    })?;
+                }
                 controls.set_playback(shown)
             }) {
                 Ok(()) => {

@@ -23,6 +23,7 @@
     "setting": "Einstellung",
     "current": "Aktuell",
     "imported": "Nach Import",
+    "keepsRunning": "„{{setting}}“ bleibt an. In dieser Sicherung ist es aus, wie es unter Windows üblich ist.",
     "customThemes": "Eigene Designs",
     "on": "An",
     "off": "Aus",

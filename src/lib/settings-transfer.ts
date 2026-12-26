@@ -75,6 +75,14 @@ export function parseSettingsDocument(value: unknown, mac = isMac): SettingsDocu
   return { ...value, sections } as SettingsDocument;
 }
 
+/** On a Mac the music normally goes on when the window is closed, on Windows it does not. A backup does not say where it is from, so it can turn this on here, but not off. Returns whether that was needed. */
+export function keepRunningOnMac(document: SettingsDocument, current: boolean, mac = isMac): boolean {
+  const { general } = document.sections;
+  if (!mac || !current || !general || general.closeToTray) return false;
+  document.sections.general = { ...general, closeToTray: true };
+  return true;
+}
+
 export function availableSections(document: SettingsDocument): TransferSection[] {
   return TRANSFER_SECTIONS.filter(section => document.sections[section] !== undefined);
 }

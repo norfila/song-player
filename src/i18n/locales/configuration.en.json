@@ -23,6 +23,7 @@
     "setting": "Setting",
     "current": "Current",
     "imported": "After import",
+    "keepsRunning": "“{{setting}}” stays on. It is off in this backup, as is normal on Windows.",
     "customThemes": "Custom themes",
     "on": "On",
     "off": "Off",

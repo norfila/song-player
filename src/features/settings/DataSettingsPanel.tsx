@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Download, FileJson, LoaderCircle, RotateCcw, Upload, X } from 'lucide-react';
 import { api, isDesktop } from '../../lib/backend';
 import type { AppSnapshot } from '../../lib/backend/types';
-import { availableSections, defaultImportSections, parseSettingsDocument, PORTABLE_SECTIONS, TRANSFER_SECTIONS } from '../../lib/settings-transfer';
+import { platform } from '../../lib/platform';
+import { availableSections, defaultImportSections, keepRunningOnMac, parseSettingsDocument, PORTABLE_SECTIONS, TRANSFER_SECTIONS } from '../../lib/settings-transfer';
 import type { SettingsDocument, TransferSection } from '../../lib/settings-transfer';
 import { formatShortcut } from '../../lib/shortcuts';
 import { DEFAULT_APPEARANCE, resolveTheme } from '../../lib/theme';
@@ -17,6 +18,7 @@ export function DataSettingsPanel({ snapshot, onSnapshot }: Props) {
   const [exportSections, setExportSections] = useState<TransferSection[]>([...PORTABLE_SECTIONS]);
   const [pending, setPending] = useState<SettingsDocument | null>(null);
   const [importSections, setImportSections] = useState<TransferSection[]>([]);
+  const [keepsRunning, setKeepsRunning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ key: string; error?: boolean } | null>(null);
   const toggle = (current: TransferSection[], section: TransferSection) => current.includes(section) ? current.filter(item => item !== section) : [...current, section];
@@ -49,7 +51,7 @@ export function DataSettingsPanel({ snapshot, onSnapshot }: Props) {
     const rows: [string, string, string][] = [];
     if (section === 'general' && item.general) rows.push(
       [t('settings.language'), current.language === 'de' ? 'Deutsch' : 'English', item.general.language === 'de' ? 'Deutsch' : 'English'],
-      [t('settings.closeToTray'), yesNo(current.closeToTray), yesNo(item.general.closeToTray)],
+      [t('settings.closeToTray', platform), yesNo(current.closeToTray), yesNo(item.general.closeToTray)],
     );
     if (section === 'general' && item.general) {
       if (item.general.openExternalNowPlaying !== undefined) rows.push([t('features.library.openExternalNowPlaying'), yesNo(current.openExternalNowPlaying), yesNo(item.general.openExternalNowPlaying)]);
@@ -121,12 +123,14 @@ export function DataSettingsPanel({ snapshot, onSnapshot }: Props) {
         if (value === null) return;
         setPending(null); setImportSections([]);
         const document = parseSettingsDocument(value);
+        setKeepsRunning(keepRunningOnMac(document, snapshot.settings.closeToTray));
         setPending(document); setImportSections(defaultImportSections(document));
       }, 'configuration.invalidFile')}><FileJson size={16} />{t('configuration.chooseFile')}</button>
       {pending && <div className="configuration-review" role="region" aria-label={t('configuration.reviewTitle')}>
         <div className="configuration-review-heading"><h4>{t('configuration.reviewTitle')}</h4><button className="icon-button" aria-label={t('app.cancel')} disabled={busy} onClick={() => setPending(null)}><X size={16} /></button></div>
         <p>{t('configuration.reviewDescription')}</p>
         {sectionOptions(importSections, setImportSections, availableSections(pending))}
+        {keepsRunning && importSections.includes('general') && <p>{t('configuration.keepsRunning', { setting: t('settings.closeToTray', platform) })}</p>}
         {importSections.map(importDetails)}
         <div className="configuration-actions"><button className="button quiet" disabled={busy} onClick={() => setPending(null)}>{t('app.cancel')}</button>
           <button className="button primary" disabled={busy || !importSections.length} onClick={() => void perform(async () => {

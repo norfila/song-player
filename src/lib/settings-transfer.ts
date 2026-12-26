@@ -1,7 +1,7 @@
 import { validateAppearance } from './theme.ts';
 import type { AppearanceSettings } from './theme.ts';
 import { isMac } from './platform.ts';
-import { adaptShortcuts, defaultGlobalSearch, resolveShortcuts, SHORTCUT_ACTIONS, validateShortcut, validateShortcuts } from './shortcuts.ts';
+import { adaptShortcuts, defaultGlobalSearch, resolveShortcuts, SHORTCUT_ACTIONS, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
 import type { EqualizerSettings, GainGrouping, GlobalSearchSettings, StatisticsSettings } from './backend/expansion-types';
 
 export const TRANSFER_SECTIONS = ['general', 'appearance', 'audio', 'shortcuts', 'layout', 'device', 'library'] as const;
@@ -64,9 +64,9 @@ export function parseSettingsDocument(value: unknown, mac = isMac): SettingsDocu
   if (sections.device !== undefined) {
     const item = sections.device;
     if (!object(item) || !keysOnly(item, ['outputDevice', 'globalSearch']) || typeof item.outputDevice !== 'string' || !item.outputDevice.trim() || bytes(item.outputDevice) > 1024 || /[\u0000-\u001f\u007f-\u009f]/.test(item.outputDevice)) return invalid();
-    if (item.globalSearch !== undefined && (!object(item.globalSearch) || !keysOnly(item.globalSearch, ['enabled', 'binding']) || !boolean(item.globalSearch.enabled) || typeof item.globalSearch.binding !== 'string' || validateShortcut(item.globalSearch.binding, false) || !/^(Ctrl\+|Alt\+)/.test(item.globalSearch.binding) || item.globalSearch.binding === 'Ctrl+KeyF')) return invalid();
+    if (item.globalSearch !== undefined && (!object(item.globalSearch) || !keysOnly(item.globalSearch, ['enabled', 'binding']) || !boolean(item.globalSearch.enabled) || typeof item.globalSearch.binding !== 'string' || !validGlobalSearch(item.globalSearch.binding, false))) return invalid();
     const search = item.globalSearch as GlobalSearchSettings | undefined;
-    if (search && validateShortcut(search.binding, mac)) sections.device = { ...item, globalSearch: { ...search, binding: defaultGlobalSearch(mac) } };
+    if (search && !validGlobalSearch(search.binding, mac)) sections.device = { ...item, globalSearch: { ...search, binding: defaultGlobalSearch(mac) } };
   }
   if (sections.library !== undefined) {
     const item = sections.library;

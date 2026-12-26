@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, adaptShortcuts, defaultGlobalSearch, findShortcutAction, formatShortcut, menuAccelerator, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts } from './shortcuts.ts';
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, adaptShortcuts, defaultGlobalSearch, findShortcutAction, formatShortcut, menuAccelerator, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
 
 const key = (code, modifiers = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...modifiers });
 
@@ -109,4 +109,14 @@ test('the menu bar of a Mac gets only keys that no text field needs', () => {
   assert.equal(menuAccelerator('Ctrl+ArrowLeft'), 'CmdOrCtrl+ArrowLeft');
   assert.equal(menuAccelerator('F5'), 'F5');
   for (const binding of ['', 'Space', 'ArrowLeft', 'KeyP', 'Shift+KeyP', 'Alt+KeyP', 'Ctrl+KeyZ', 'Ctrl+Minus', 'Ctrl+IntlBackslash']) assert.equal(menuAccelerator(binding), undefined, binding);
+});
+
+test('a shortcut for every program leaves the others their keys', () => {
+  for (const mac of [true, false]) {
+    assert.equal(validGlobalSearch(defaultGlobalSearch(mac), mac), true);
+    for (const binding of ['', 'Space', 'Shift+F5', 'Ctrl+KeyF', 'Meta+Space', 'Alt+F4']) assert.equal(validGlobalSearch(binding, mac), false, binding);
+    for (const binding of ['Ctrl+Alt+KeyL', 'Alt+F5', 'Alt+Shift+ArrowUp']) assert.equal(validGlobalSearch(binding, mac), true, binding);
+    // With Alt a Mac types signs such as @, [ and |.
+    for (const binding of ['Alt+KeyL', 'Alt+Shift+KeyL', 'Alt+Digit5', 'Alt+Comma']) assert.equal(validGlobalSearch(binding, mac), !mac, binding);
+  }
 });

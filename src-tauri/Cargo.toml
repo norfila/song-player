@@ -24,3 +24,5 @@ serde_json.workspace = true
 notify = "8"
 souvlaki = "0.8"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri-plugin-global-shortcut = "2"

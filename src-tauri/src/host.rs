@@ -900,6 +900,9 @@ pub fn run() {
                 external_launch: Mutex::new(None),
                 commands: Mutex::new(()),
             });
+            #[cfg(target_os = "macos")]
+            app.handle()
+                .plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
             let global = global_search::GlobalSearch::spawn(app.handle().clone(), running.clone());
             if let Err(error) =
                 global.configure(global_preferences.enabled, global_preferences.binding)

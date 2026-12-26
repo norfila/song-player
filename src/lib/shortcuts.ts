@@ -79,6 +79,12 @@ export function validateShortcut(binding: string, mac = isMac): 'invalid' | 'res
   return null;
 }
 
+/** A shortcut that works in every program must not take what they need themselves: on a German Mac, Alt + L types an @. */
+export function validGlobalSearch(binding: string, mac = isMac): boolean {
+  if (validateShortcut(binding, mac) || binding === 'Ctrl+KeyF') return false;
+  return (mac ? /^(Ctrl\+|Alt\+(Shift\+)?(F\d|Arrow|Space|Enter|Home|End|Page))/ : /^(Ctrl|Alt)\+/).test(binding);
+}
+
 /** A file from Windows or Linux may hold shortcuts that a Mac needs itself. They become the Mac's own, or none if that is in use. */
 export function adaptShortcuts(shortcuts: Shortcuts, mac = isMac): Shortcuts {
   const adapted = { ...shortcuts };

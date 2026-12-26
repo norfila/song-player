@@ -94,6 +94,9 @@ test('a file with every setting from Windows can be read on a Mac', () => {
   const mac = parseSettingsDocument(file, true);
   assert.equal(mac.sections.shortcuts.toggleQueue, 'Ctrl+Alt+KeyU');
   assert.deepEqual(mac.sections.device, { outputDevice: 'auto', globalSearch: { enabled: true, binding: 'Ctrl+Shift+Space' } });
+  const typing = document({ device: { outputDevice: 'auto', globalSearch: { enabled: true, binding: 'Alt+KeyL' } } });
+  assert.equal(parseSettingsDocument(typing, true).sections.device.globalSearch.binding, 'Ctrl+Shift+Space');
+  assert.equal(parseSettingsDocument(typing, false).sections.device.globalSearch.binding, 'Alt+KeyL');
   assert.deepEqual(parseSettingsDocument(file).sections, file.sections);
   assert.equal(parseSettingsDocument(mac).sections.shortcuts.toggleQueue, 'Ctrl+Alt+KeyU');
 });

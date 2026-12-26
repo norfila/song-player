@@ -190,6 +190,13 @@ impl MpvEngine {
                 ),
             ));
         }
+        // The window on Linux sets the number format of the user's language, and
+        // with a decimal comma libmpv refuses to start.
+        #[cfg(unix)]
+        // SAFETY: The name is a constant, zero-terminated string.
+        unsafe {
+            libc::setlocale(libc::LC_NUMERIC, c"C".as_ptr());
+        }
         let handle = unsafe { (api.create)() };
         if handle.is_null() {
             return Err(InfraError::new(
@@ -547,6 +554,16 @@ mod tests {
         wav.extend(pcm_length.to_le_bytes());
         wav.resize(44 + pcm_length as usize, 0);
         std::fs::write(path, wav).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "requires the native libmpv runtime and the German number format"]
+    fn libmpv_starts_in_a_language_with_a_decimal_comma() {
+        // SAFETY: Both names are constant, zero-terminated strings.
+        let german = unsafe { libc::setlocale(libc::LC_NUMERIC, c"de_DE.UTF-8".as_ptr()) };
+        assert!(!german.is_null(), "This system has no German number format");
+        MpvEngine::new(&[]).unwrap();
     }
 
     #[test]

@@ -158,54 +158,11 @@ impl MpvEngine {
     /// Search paths may identify individual libraries or containing folders.
     /// The desktop shell passes its resource directory and development path.
     pub fn new(search_paths: &[PathBuf]) -> Result<Self, InfraError> {
-        let names: &[&str] = if cfg!(target_os = "windows") {
-            &["libmpv-2.dll", "mpv-2.dll", "mpv.dll"]
-        } else if cfg!(target_os = "macos") {
-            &["libmpv.2.dylib", "libmpv.dylib"]
-        } else {
-            &["libmpv.so.2", "libmpv.so"]
-        };
-        let mut candidates = Vec::new();
-        for search_path in search_paths {
-            if search_path.is_dir() {
-                for name in names {
-                    candidates.push(search_path.join(name));
-                    candidates.push(search_path.join("mpv").join(name));
-                    candidates.push(search_path.join("resources").join("mpv").join(name));
-                }
-            } else {
-                candidates.push(search_path.clone());
-            }
-        }
-        if let Some(explicit) = std::env::var_os("SONG_PLAYER_MPV_PATH") {
-            let explicit = PathBuf::from(explicit);
-            if explicit.is_dir() {
-                for name in names {
-                    candidates.push(explicit.join(name));
-                }
-            } else {
-                candidates.push(explicit);
-            }
-        }
-        if let Ok(executable) = std::env::current_exe() {
-            if let Some(parent) = executable.parent() {
-                for name in names {
-                    candidates.push(parent.join(name));
-                    candidates.push(parent.join("resources/mpv").join(name));
-                }
-            }
-        }
-        // Convenience for development; production resources are passed above.
-        // Debug builds only, so a release does not carry the source folder's path.
-        #[cfg(debug_assertions)]
-        {
-            let development =
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/mpv");
-            for name in names {
-                candidates.push(development.join(name));
-            }
-        }
-        candidates.extend(names.iter().map(PathBuf::from));
+        let candidates = library_candidates(
+            search_paths,
+            std::env::var_os("SONG_PLAYER_MPV_PATH").map(PathBuf::from),
+            std::env::current_exe().ok(),
+        );
         let mut diagnostics = Vec::new();
         for candidate in candidates {
             // SAFETY: The library is held for the full client handle lifetime.
@@ -411,6 +368,61 @@ impl MpvEngine {
     }
 }
 
+/// Every place libmpv is looked for, in this order: the given search paths, an
+/// explicit file or folder, beside the program, and what the system finds.
+fn library_candidates(
+    search_paths: &[PathBuf],
+    explicit: Option<PathBuf>,
+    executable: Option<PathBuf>,
+) -> Vec<PathBuf> {
+    let names: &[&str] = if cfg!(target_os = "windows") {
+        &["libmpv-2.dll", "mpv-2.dll", "mpv.dll"]
+    } else if cfg!(target_os = "macos") {
+        &["libmpv.2.dylib", "libmpv.dylib"]
+    } else {
+        &["libmpv.so.2", "libmpv.so"]
+    };
+    let mut candidates = Vec::new();
+    for search_path in search_paths {
+        if search_path.is_dir() {
+            for name in names {
+                candidates.push(search_path.join(name));
+                candidates.push(search_path.join("mpv").join(name));
+                candidates.push(search_path.join("resources").join("mpv").join(name));
+            }
+        } else {
+            candidates.push(search_path.clone());
+        }
+    }
+    if let Some(explicit) = explicit {
+        if explicit.is_dir() {
+            for name in names {
+                candidates.push(explicit.join(name));
+            }
+        } else {
+            candidates.push(explicit);
+        }
+    }
+    if let Some(parent) = executable.as_deref().and_then(Path::parent) {
+        for name in names {
+            candidates.push(parent.join(name));
+            candidates.push(parent.join("resources/mpv").join(name));
+        }
+    }
+    // Convenience for development; production resources are passed above.
+    // Debug builds only, so a release does not carry the source folder's path.
+    #[cfg(debug_assertions)]
+    {
+        let development =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/mpv");
+        for name in names {
+            candidates.push(development.join(name));
+        }
+    }
+    candidates.extend(names.iter().map(PathBuf::from));
+    candidates
+}
+
 impl Drop for MpvEngine {
     fn drop(&mut self) {
         // SAFETY: This is the sole owner of the handle; api/library are alive.
@@ -457,6 +469,46 @@ unsafe fn node_map_string(node: &MpvNode, key: &str) -> Option<String> {
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn libmpv_is_looked_for_in_the_app_before_the_system() {
+        let folder = tempfile::tempdir().unwrap();
+        let resources = folder.path().join("resources");
+        let explicit = folder.path().join("explicit");
+        let program = folder.path().join("program");
+        for directory in [&resources, &explicit, &program] {
+            std::fs::create_dir(directory).unwrap();
+        }
+        let name = if cfg!(target_os = "windows") {
+            "libmpv-2.dll"
+        } else if cfg!(target_os = "macos") {
+            "libmpv.2.dylib"
+        } else {
+            "libmpv.so.2"
+        };
+        let candidates = library_candidates(
+            std::slice::from_ref(&resources),
+            Some(explicit.clone()),
+            Some(program.join("song-player")),
+        );
+        let expected = [
+            resources.join(name),
+            explicit.join(name),
+            program.join(name),
+            program.join("resources/mpv").join(name),
+            PathBuf::from(name),
+        ];
+        let places: Vec<usize> = expected
+            .iter()
+            .map(|path| {
+                candidates
+                    .iter()
+                    .position(|candidate| candidate == path)
+                    .unwrap_or_else(|| panic!("{} is missing", path.display()))
+            })
+            .collect();
+        assert!(places.is_sorted(), "{candidates:#?}");
+    }
 
     #[test]
     #[ignore = "requires the native libmpv runtime; uses null output, not speakers"]

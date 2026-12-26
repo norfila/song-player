@@ -66,6 +66,16 @@ Some of their files come from others. What those ask for is printed in
 `THIRD-PARTY-LICENSES.txt`, which is in the app under `Contents/Resources/licenses`.
 This software is based in part on the work of the Independent JPEG Group.
 
+## Tauri's library for sounds (Linux)
+
+Tauri puts a finished library of its own, `libgsttauriasset.so`, into the package
+for Linux. Through it the window plays the preview of the audio editor, with the
+GStreamer of the system.
+
+- Version: 0.0.2, from the packaging tool of Tauri 2.13.1.
+- Source: https://github.com/tauri-apps/tauri-gstreamer-plugin/tree/gst-plugin-tauri-v0.0.2
+- License: MIT OR Apache-2.0. What it is built from is in `THIRD-PARTY-LICENSES.txt`.
+
 ## Rust components
 
 - libloading: ISC, https://github.com/nagisa/rust_libloading

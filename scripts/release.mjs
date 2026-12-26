@@ -5,8 +5,8 @@
 // app brings along (libmpv, FFmpeg) has to be fetched or built first, see README.md.
 // The result is in target/publish/files.
 import { execFileSync, execSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const MAC = process.platform === 'darwin';
@@ -25,6 +25,7 @@ const files = join(work, 'files');
 const built = join(work, MAC ? 'universal-apple-darwin' : '', 'release');
 const bundles = join(built, 'bundle', MAC ? 'dmg' : LINUX ? 'deb' : 'nsis');
 const runtime = join(root, 'src-tauri', 'macos', 'runtime'); // made by build-mpv.mjs
+const SOUND_LIBRARY = '0.0.2-17eb91d'; // the version of Tauri's library for Linux, as it stands in the file
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const run = (program, args, options = {}) => execFileSync(program, args, { cwd: root, encoding: 'utf8', maxBuffer: 1e9, ...options });
 
@@ -72,6 +73,10 @@ function forMac() {
 function forLinux() {
   build('deb');
   checkPaths(join(built, 'song-player'));
+  const [folder] = readdirSync(bundles).filter(name => !name.endsWith('.deb'));
+  const library = join(bundles, folder, 'data', 'usr', 'lib', 'Song Player', 'gstreamer-1.0', 'libgsttauriasset.so');
+  const [version] = readFileSync(library, 'latin1').match(/\d+\.\d+\.\d+-[0-9a-f]{7}/) ?? [];
+  if (version !== SOUND_LIBRARY) throw new Error(`Tauri brings its library for sounds in version ${version} now. Enter that as SOUND_LIBRARY, so that the list of licenses fits.`);
   offer('.deb', `linux-${process.arch}.deb`);
 }
 
@@ -96,7 +101,10 @@ function checkPaths(program) {
 }
 
 function collectLicenses() {
-  const packages = [...rustPackages(), ...webPackages(), ...(MAC ? JSON.parse(readFileSync(join(runtime, 'licenses.json'), 'utf8')) : [])];
+  const packages = [...new Map([
+    ...rustPackages('song-player', root), ...webPackages(),
+    ...(MAC ? JSON.parse(readFileSync(join(runtime, 'licenses.json'), 'utf8')) : LINUX ? soundLibrary() : []),
+  ].map(one => [`${one.name} ${one.version}`, one])).values()];
   const missing = packages.filter(({ texts }) => !texts.length).map(({ name }) => name);
   if (missing.length) throw new Error(`No license text for: ${missing.join(', ')}`);
   // Many packages have the same text; it is printed once, below all their names.
@@ -122,9 +130,30 @@ function collectLicenses() {
   console.log(`License texts of ${packages.length} packages collected.`);
 }
 
-function rustPackages() {
-  const { packages } = JSON.parse(run('cargo', ['metadata', '--format-version', '1', '--locked', ...TARGETS.flatMap(target => ['--filter-platform', target])]));
-  const used = new Set(run('cargo', ['tree', '-p', 'song-player', '--locked', ...TARGETS.flatMap(target => ['--target', target]), '-e', 'normal,no-proc-macro', '--prefix', 'none', '--format', '{p}'])
+/**
+ * Tauri puts a finished library of its own into the package for Linux, through which the
+ * window plays sounds. Its source says what is in it. It is read outside of this repository,
+ * where Cargo would take it for a part of the app.
+ */
+function soundLibrary() {
+  const source = 'https://github.com/tauri-apps/tauri-gstreamer-plugin';
+  const [version, commit] = SOUND_LIBRARY.split('-');
+  const folder = mkdtempSync(join(tmpdir(), 'song-player-'));
+  try {
+    run('git', ['-c', 'advice.detachedHead=false', 'clone', '--quiet', '--depth', '1', '--branch', `gst-plugin-tauri-v${version}`, source, folder]);
+    if (!run('git', ['rev-parse', 'HEAD'], { cwd: folder }).startsWith(commit)) throw new Error(`${source} has another source for version ${version} than the library was made from.`);
+    // Its lock file names an older version of itself, which Cargo would not accept.
+    run('cargo', ['update', '--quiet', '--workspace'], { cwd: folder });
+    return [{ name: 'gst-plugin-tauri', version, license: 'MIT OR Apache-2.0', source, texts: textsIn(folder) }, ...rustPackages('gst-plugin-tauri', folder)];
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** What Cargo compiles into the package `name`, whose files are in `folder`. */
+function rustPackages(name, folder) {
+  const { packages } = JSON.parse(run('cargo', ['metadata', '--format-version', '1', '--locked', ...TARGETS.flatMap(target => ['--filter-platform', target])], { cwd: folder }));
+  const used = new Set(run('cargo', ['tree', '-p', name, '--locked', ...TARGETS.flatMap(target => ['--target', target]), '-e', 'normal,no-proc-macro', '--prefix', 'none', '--format', '{p}'], { cwd: folder })
     .split('\n').filter(Boolean).map(line => line.split(' ').slice(0, 2).join(' ')));
   const folders = Object.fromEntries(packages.map(({ name, manifest_path }) => [name, dirname(manifest_path)]));
   return packages.filter(({ name, version, source }) => source && used.has(`${name} v${version}`)).map(({ name, version, license, repository }) => {

@@ -46,6 +46,18 @@ mod windows {
             size: *mut u32,
         ) -> i32;
     }
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegGetValueW(
+            key: isize,
+            path: *const u16,
+            name: *const u16,
+            flags: u32,
+            kind: *mut u32,
+            data: *mut c_void,
+            size: *mut u32,
+        ) -> i32;
+    }
     #[link(name = "shell32")]
     extern "system" {
         fn ShellExecuteW(
@@ -60,6 +72,28 @@ mod windows {
 
     fn wide(value: &str) -> Vec<u16> {
         value.encode_utf16().chain(Some(0)).collect()
+    }
+
+    /// The installer offers the app to Windows. Without it, as from the zip,
+    /// Windows' settings have no entry in which it could be chosen.
+    fn is_registered() -> bool {
+        const HKEY_CURRENT_USER: isize = 0x8000_0001_u32 as i32 as isize;
+        const RRF_RT_REG_SZ: u32 = 2;
+        let path = wide("Software\\RegisteredApplications");
+        let name = wide("SongPlayer");
+        // SAFETY: Both strings end with a zero and outlive the call, which
+        // without an output only says whether the value is there.
+        unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                path.as_ptr(),
+                name.as_ptr(),
+                RRF_RT_REG_SZ,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            ) == 0
+        }
     }
 
     fn associated_executable(extension: &str) -> Option<String> {
@@ -133,7 +167,7 @@ mod windows {
             })
             .collect();
         Ok(DefaultAppStatus {
-            supported: true,
+            supported: is_registered(),
             missing_extensions,
         })
     }
@@ -168,7 +202,6 @@ mod windows {
     #[test]
     fn querying_default_apps_is_read_only_and_includes_declared_formats() {
         let status = default_app_status().unwrap();
-        assert!(status.supported);
         assert!(status
             .missing_extensions
             .iter()

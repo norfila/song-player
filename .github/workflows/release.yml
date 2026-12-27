@@ -167,6 +167,13 @@ jobs:
         run: |
           Start-Process -Wait -FilePath (Get-Item files/*-setup.exe).FullName -ArgumentList '/S'
           node scripts/try-app.mjs "$env:LOCALAPPDATA\Song Player\song-player.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          # The portable one is tried without the installed one, so it has to find everything in its own folder.
+          Start-Process -Wait -FilePath "$env:LOCALAPPDATA\Song Player\uninstall.exe" -ArgumentList '/S'
+          for ($i = 0; $i -lt 60 -and (Test-Path "$env:LOCALAPPDATA\Song Player\song-player.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$env:LOCALAPPDATA\Song Player\song-player.exe") { throw 'The app was not removed.' }
+          & "$env:SystemRoot\System32\tar.exe" -xf (Get-Item files/*-portable.zip).FullName
+          node scripts/try-app.mjs "Song Player\song-player.exe"
       - if: runner.os == 'macOS'
         run: |
           mkdir image

@@ -1,5 +1,5 @@
 // Builds what is offered for download, for the system it runs on: npm run release
-// Windows: an installer. macOS: a disk image for Apple silicon and Intel.
+// Windows: an installer and a portable zip. macOS: a disk image for Apple silicon and Intel.
 // Linux: a package for Debian and Ubuntu, for the kind of processor it is built on.
 // All of them contain the license texts of everything that is built in. What the
 // app brings along (libmpv, FFmpeg) has to be fetched or built first, see README.md.
@@ -44,6 +44,17 @@ function forWindows() {
   build('nsis');
   checkPaths(join(built, 'song-player.exe'));
   offer('-setup.exe', 'windows-x64-setup.exe');
+  // The same files in a folder, as the installer lays them out.
+  const portable = join(work, 'portable');
+  const folder = join(portable, 'Song Player');
+  rmSync(portable, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  // Under the name it has when it is installed: by that, the app knows whether it is the default.
+  cpSync(join(built, 'song-player.exe'), join(folder, 'song-player.exe'));
+  for (const name of ['mpv', 'ffmpeg']) cpSync(join(root, 'src-tauri', 'resources', name), join(folder, name), { recursive: true });
+  cpSync(licenses, join(folder, 'licenses'), { recursive: true });
+  // The tar of Windows also writes zip files.
+  run(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-c', '-f', join(files, `song-player-${version}-windows-x64-portable.zip`), '-C', portable, 'Song Player']);
 }
 
 /** Both kinds of processor need their part of Rust: rustup target add aarch64-apple-darwin x86_64-apple-darwin */

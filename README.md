@@ -44,12 +44,20 @@ From the [latest release](https://github.com/norfila/song-player/releases/latest
 There is no automatic updater. To update, install the newer version the same
 way; your library, playlists and settings are kept.
 
-**Windows** (64-bit, tested on Windows 11): download
-`song-player-<version>-windows-x64-setup.exe` and run it. It installs for your
-user account only. The installer is not signed, so Windows may warn before the
-first start: choose **More info**, then **Run anyway**. The app needs
-Microsoft's WebView2, which Windows 11 includes; if it is missing, the installer
-downloads it.
+**Windows** (64-bit, tested on Windows 11), one of the two. They hold the same app
+and use the same library and settings, which are in your user profile:
+
+- **Installer**, `song-player-<version>-windows-x64-setup.exe`: run it. It
+  installs for your user account only and offers Song Player to Windows for
+  music files.
+- **Portable**, `song-player-<version>-windows-x64-portable.zip`: extract it
+  completely and start `song-player.exe` in the folder. The other folders beside
+  it belong to it. Windows does not offer this version for music files by itself.
+
+The files are not signed, so Windows may warn before the first start: choose
+**More info**, then **Run anyway**. The app needs Microsoft's WebView2, which
+Windows 11 includes; if it is missing, the installer downloads it. For the
+portable version, get it from Microsoft.
 
 **macOS** (14.4 or newer, Apple silicon and Intel), after version 0.5.1:
 
@@ -201,7 +209,7 @@ npm run release
 This makes what is offered for download, for the system it runs on, in
 `target/publish/files`, with the license texts of everything that is built in:
 
-- **Windows**: an installer. The first build may download the NSIS build tools.
+- **Windows**: an installer and a portable zip. The first build may download the NSIS build tools.
 - **macOS**: a disk image for both kinds of processor, and the source code of
   libmpv and FFmpeg that has to be offered with it. It needs Rust's parts for
   both: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.

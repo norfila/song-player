@@ -14,6 +14,8 @@
   window does not end the music there either.
 - A button in the settings makes Song Player the default for music on macOS and
   Linux.
+- A portable version for Windows, a zip that needs no installation. It uses the
+  same library and settings as the installed one.
 - The license texts of everything that is built in come with the app, in the
   folder `licenses`.
 - The sidebar can be pulled so narrow that only its icons are left; pointing at

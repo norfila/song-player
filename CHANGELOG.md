@@ -22,6 +22,7 @@
   that song, so the songs before it can be reached too.
 - The menu for repeating is narrower and marks the chosen entry by its colour
   alone.
+- The sleep timer looks like the other entries in the menus it is in.
 
 ### Fixed
 

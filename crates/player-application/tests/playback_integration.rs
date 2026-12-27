@@ -447,10 +447,7 @@ fn settings_transfer_applies_only_selected_sections_and_undo_survives_restart() 
         .dispatch(PlayerCommand::UndoSettingsImport)
         .unwrap();
     assert_eq!(restored.snapshot().settings.language, "de");
-    assert_eq!(
-        restored.snapshot().settings.close_to_tray,
-        cfg!(target_os = "macos")
-    );
+    assert_eq!(restored.snapshot().settings.close_to_tray, !cfg!(windows));
     assert!(!restored.snapshot().settings_undo_available);
     assert!(restored
         .dispatch(PlayerCommand::UndoSettingsImport)

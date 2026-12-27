@@ -242,8 +242,11 @@ less. What is different there:
   that.
 - On Linux the quick search cannot be opened from other programs, and which
   formats play depends on the libmpv and FFmpeg of the system.
-- Only on Windows the app offers to become the default player. On macOS that is
-  chosen in the Finder (**Get Info → Open with**), on Linux in the file manager.
+- To open music by double-click, use **Settings → General → Default audio
+  player**. macOS asks once for each format, so the button there covers the usual
+  ones and those in your library; the app has to be in the Applications folder.
+  To go back, choose another app in the Finder (**Get Info → Open with**) or in
+  the file manager on Linux. Only on Windows the app also reminds you of it.
 
 Crossfade, general tag editing, A–B loops and weighted shuffle strategies are
 not implemented yet. Bit-perfect audio output is not guaranteed. Format

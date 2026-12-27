@@ -9,7 +9,7 @@ import type { DefaultAppStatus } from '../../lib/backend';
 import type { AppSnapshot, AudioDevice, PlayerCommand } from '../../lib/backend/types';
 import type { AppearanceSettings } from '../../lib/theme';
 import { basename } from '../../lib/format';
-import { platform } from '../../lib/platform';
+import { isLinux, isMac, platform } from '../../lib/platform';
 import { findShortcutAction, formatShortcut, resolveShortcuts, SHORTCUT_ACTIONS } from '../../lib/shortcuts';
 import { version } from '../../../package.json';
 import './settings-navigation.css';
@@ -20,6 +20,8 @@ interface Props {
   onRun: (operation: () => Promise<AppSnapshot | null | void>) => Promise<void>;
   onSnapshot: (snapshot: AppSnapshot) => void;
   defaultAppStatus: DefaultAppStatus | null;
+  onBecomeDefault: () => Promise<void>;
+  becomingDefault: boolean;
   appearancePanel?: ReactNode;
   dataPanel?: ReactNode;
   audioPanel?: ReactNode;
@@ -30,6 +32,9 @@ interface Props {
   onDestinationHandled?: () => void;
   onAppearancePreview?: (appearance: AppearanceSettings | null) => void;
 }
+
+/** Windows has a page for it in its own settings. */
+const SETS_DEFAULT_APP = isMac || isLinux;
 
 const CATEGORIES = [
   { id: 'general', icon: Settings2 },
@@ -54,7 +59,7 @@ interface SearchEntry {
 interface SearchTarget { id: string; focusSelector?: string }
 const searchable = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnapshot: setSnapshot, defaultAppStatus, appearancePanel, dataPanel, audioPanel, libraryPanel, searchPanel, statisticsPanel, destination, onDestinationHandled }: Props) {
+export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnapshot: setSnapshot, defaultAppStatus, onBecomeDefault, becomingDefault, appearancePanel, dataPanel, audioPanel, libraryPanel, searchPanel, statisticsPanel, destination, onDestinationHandled }: Props) {
   const { t, i18n } = useTranslation();
   const [category, setCategory] = useState<Category>(destination?.category ?? 'general');
   const [query, setQuery] = useState('');
@@ -134,7 +139,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
     return [
       entry('language', 'general', 'settings.language', 'settings.languageDescription', 'language'),
       entry('close-to-tray', 'general', 'settings.closeToTray', 'settings.closeToTrayDescription', 'tray'),
-      ...(defaultAppStatus?.supported ? [entry('default-apps', 'general', 'defaultApps.title', 'defaultApps.settingsDescription', 'defaultApps')] : []),
+      ...(defaultAppStatus?.supported || SETS_DEFAULT_APP ? [entry('default-apps', 'general', 'defaultApps.title', 'defaultApps.settingsDescription', 'defaultApps')] : []),
       entry('appearance-presets', 'appearance', 'settingsNav.find.themes', 'settingsNav.find.themesDescription', 'themes'),
       entry('appearance-customize', 'appearance', 'settingsNav.find.customize', 'settingsNav.find.customizeDescription', 'customize'),
       entry('appearance-typography', 'appearance', 'settingsNav.find.typography', 'settingsNav.find.typographyDescription', 'typography'),
@@ -233,6 +238,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
               <button role="switch" aria-checked={snapshot.settings.closeToTray} aria-labelledby="close-to-tray-label" className={`switch ${snapshot.settings.closeToTray ? 'enabled' : ''}`} disabled={!isDesktop} onClick={() => void command({ type: 'set_close_to_tray', enabled: !snapshot.settings.closeToTray })}><span /></button>
             </div>
             {defaultAppStatus?.supported && <div {...anchorProps('default-apps')}><div><label>{t('defaultApps.title')}</label><p>{t(defaultAppStatus.missingExtensions.length ? 'defaultApps.settingsDescription' : 'defaultApps.allAssigned')}</p></div><button className="button secondary" disabled={!isDesktop} onClick={() => void run(() => api.openDefaultAppsSettings())}>{t('defaultApps.openSettings')}</button></div>}
+            {SETS_DEFAULT_APP && <div {...anchorProps('default-apps')}><div><label>{t('defaultApps.title')}</label><p>{t('defaultApps.settingsDescription', platform)}</p></div><button className="button secondary" disabled={!isDesktop || becomingDefault} onClick={() => void onBecomeDefault()}>{t('defaultApps.become')}</button></div>}
           </SettingsSection>}
           {category === 'appearance' && <><div data-setting-id="appearance" tabIndex={-1} className={`settings-external-panel${highlighted === 'appearance' ? ' setting-search-highlight' : ''}`}>{appearancePanel}</div>
             <SettingsSection title={t('settings.playerDisplay')}>

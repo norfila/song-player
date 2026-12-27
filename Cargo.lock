@@ -3319,7 +3319,12 @@ dependencies = [
 name = "song-player"
 version = "0.5.1"
 dependencies = [
+ "block2",
  "notify",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-uniform-type-identifiers",
  "player-application",
  "player-domain",
  "player-infrastructure",

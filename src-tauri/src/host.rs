@@ -19,6 +19,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 mod audio_jobs;
 #[path = "config_file.rs"]
 mod config_file;
+#[path = "default_app.rs"]
+mod default_app;
 #[path = "desktop.rs"]
 mod desktop;
 #[path = "global_search.rs"]
@@ -249,6 +251,34 @@ async fn get_default_app_status() -> AppResult<desktop::DefaultAppStatus> {
 #[tauri::command]
 fn open_default_apps_settings() -> AppResult<()> {
     desktop::open_default_apps_settings()
+}
+
+/// For the systems on which the app can do it itself.
+#[tauri::command]
+async fn become_default_app(app: AppHandle) -> AppResult<default_app::MadeDefault> {
+    #[cfg(windows)]
+    {
+        let _ = app;
+        Err(AppError::new(
+            "unsupported_platform",
+            "Windows lets only the user choose the default app",
+        ))
+    }
+    #[cfg(not(windows))]
+    tauri::async_runtime::spawn_blocking(move || {
+        let snapshot = lock_player(&app.state::<HostState>())?.snapshot();
+        let mut endings: Vec<String> = snapshot
+            .tracks
+            .iter()
+            .filter_map(|track| Path::new(&track.path).extension()?.to_str())
+            .map(str::to_ascii_lowercase)
+            .collect();
+        endings.sort_unstable();
+        endings.dedup();
+        default_app::become_default(&endings)
+    })
+    .await
+    .map_err(|error| AppError::new("internal_error", error))?
 }
 
 #[tauri::command]
@@ -799,6 +829,7 @@ pub fn run() {
             write_config_file,
             get_default_app_status,
             open_default_apps_settings,
+            become_default_app,
             take_external_launch,
             get_statistics,
             get_statistics_years,

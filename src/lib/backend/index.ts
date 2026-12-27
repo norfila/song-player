@@ -154,6 +154,11 @@ export const api = {
     if (!isDesktop) desktopOnly();
     await invoke('open_default_apps_settings');
   },
+  /** On macOS it answers only after the user has answered the system's questions. */
+  async becomeDefaultApp(): Promise<{ done: number; meant: number }> {
+    if (!isDesktop) desktopOnly();
+    return invoke('become_default_app');
+  },
   async quit(): Promise<void> {
     if (!isDesktop) desktopOnly();
     await invoke('quit_app');

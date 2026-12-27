@@ -34,7 +34,7 @@ import { SortControl } from './components/SortControl';
 import { DefaultAppNotice } from './components/DefaultAppNotice';
 import { PanelResizeHandle } from './components/PanelResizeHandle';
 import { followPlayback, mergePlayback, mergeSnapshot } from './lib/state';
-import { isMac } from './lib/platform';
+import { isMac, platform } from './lib/platform';
 import { applyAppearance, DEFAULT_APPEARANCE, parseThemeFile, serializeThemeFile } from './lib/theme';
 import type { AppearanceSettings } from './lib/theme';
 
@@ -83,6 +83,7 @@ export default function App() {
   const [busyVisible, setBusyVisible] = useState(false);
   const isBusy = busy > 0;
   const [dropActive, setDropActive] = useState(false);
+  const [becomingDefault, setBecomingDefault] = useState(false);
   const [defaultAppStatus, setDefaultAppStatus] = useState<DefaultAppStatus | null>(null);
   const [defaultHintVisible, setDefaultHintVisible] = useState(false);
   const defaultHintHandled = useRef(false);
@@ -105,7 +106,7 @@ export default function App() {
       try { value = JSON.parse(error); } catch { value = { code: error }; }
     }
     const key = `errors.${value?.code || 'unknown'}`;
-    notify(i18n.t(i18n.exists(key) ? key : 'errors.unknown'), true);
+    notify(i18n.t(i18n.exists(key) ? key : 'errors.unknown', platform), true);
   }, [i18n, notify]);
   const reportErrorRef = useRef(reportError);
   reportErrorRef.current = reportError;
@@ -121,6 +122,14 @@ export default function App() {
   }, [accept, reportError]);
   const command = useCallback((value: PlayerCommand) => run(() => api.dispatch(value), !immediatePlaybackCommands.has(value.type)), [run]);
   const featureCommand = useCallback(async (value: PlayerCommand) => { accept(await api.dispatch(value)); }, [accept]);
+  const becomeDefaultApp = useCallback(async () => {
+    setBecomingDefault(true);
+    await run(async () => {
+      const { done, meant } = await api.becomeDefaultApp();
+      notify(t(done === meant ? 'defaultApps.done' : 'defaultApps.doneSome', { done, meant }));
+    }, false);
+    setBecomingDefault(false);
+  }, [run, notify, t]);
   const shortcuts = useMemo(() => resolveShortcuts(snapshot?.settings.shortcuts), [snapshot?.settings.shortcuts]);
 
   useEffect(() => {
@@ -441,6 +450,7 @@ export default function App() {
 
           {page === 'statistics' && <StatisticsPage snapshot={snapshot} onOpenSettings={openStatisticsSettings} onPlay={trackId => { void command({ type: 'play_tracks', trackIds: [trackId] }); }} />}
           {page === 'settings' && <SettingsPanel snapshot={snapshot} onCommand={command} onRun={run} onSnapshot={accept} defaultAppStatus={defaultAppStatus}
+            onBecomeDefault={becomeDefaultApp} becomingDefault={becomingDefault}
             destination={settingsDestination} onDestinationHandled={handleSettingsDestination} statisticsPanel={<StatisticsPreferences snapshot={snapshot} onCommand={featureCommand} />}
             appearancePanel={<AppearanceEditor value={snapshot.settings.appearance || DEFAULT_APPEARANCE} onPreview={setAppearancePreview}
               onChange={async appearance => {

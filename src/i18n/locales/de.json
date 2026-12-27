@@ -297,6 +297,10 @@
     "no_audio_files": "In dieser Auswahl wurden keine unterstützten Audiodateien gefunden.",
     "empty_selection": "Wähle zuerst einen Titel aus.",
     "desktop_error": "Die Windows-Einstellungen konnten nicht geöffnet werden.",
+    "default_app": "Das System hat die Änderung nicht übernommen. Bitte wähle Song Player in der Dateiverwaltung für eine Musikdatei aus.",
+    "default_app_mac": "macOS hat die Änderung nicht übernommen. Bitte wähle Song Player im Finder für eine Musikdatei aus.",
+    "default_app_place": "Song Player steht nicht in der Liste der Apps des Systems. Bitte installiere zuerst das Paket.",
+    "default_app_place_mac": "Bitte bewege Song Player zuerst in den Ordner Programme und öffne die App von dort.",
     "unsupported_platform": "Diese Funktion ist auf dieser Plattform nicht verfügbar."
   },
   "native": {
@@ -354,6 +358,11 @@
     "later": "Später erinnern",
     "dontRemind": "Nicht mehr erinnern",
     "settingsDescription": "Wähle in Windows, welche Audioformate mit Song Player geöffnet werden.",
+    "settingsDescription_mac": "Lege Song Player für die üblichen Formate fest (MP3, M4A, FLAC, WAV) und für die in deiner Bibliothek. macOS fragt bei jedem Format einmal nach.",
+    "settingsDescription_linux": "Lege Song Player für alle Audioformate fest, die das System kennt. Musikdateien öffnen sich dann per Doppelklick in Song Player.",
+    "become": "Als Standard festlegen",
+    "done": "Musikdateien öffnen sich jetzt per Doppelklick in Song Player.",
+    "doneSome": "{{done}} von {{meant}} Formaten öffnen sich per Doppelklick in Song Player.",
     "allAssigned": "Song Player ist für alle registrierten Formate als Standard festgelegt.",
     "remind": "Beim Start an Standard-App erinnern",
     "remindDescription": "Zeigt einen Hinweis, solange registrierte Audioformate noch mit einer anderen App geöffnet werden."

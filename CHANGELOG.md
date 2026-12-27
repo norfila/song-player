@@ -11,6 +11,8 @@
 - Song Player for Linux, as a package for Ubuntu 24.04 and Debian 13 or newer:
   with media keys and the player controls of the desktop, and opening songs from
   the file manager. The quick search works inside the app only.
+- A button in the settings makes Song Player the default for music on macOS and
+  Linux.
 - The license texts of everything that is built in come with the app, in the
   folder `licenses`.
 - The sidebar can be pulled so narrow that only its icons are left; pointing at

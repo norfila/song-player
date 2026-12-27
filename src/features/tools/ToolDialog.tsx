@@ -29,7 +29,7 @@ export function ToolDialog({ title, children, onClose, className = '' }: { title
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }}>
-      <header className="tool-dialog-heading"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label={t('features.common.close')} onClick={onClose}><X size={19} /></button></header>
+      <header className="tool-dialog-heading"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label={t('features.common.close')} onClick={onClose}><X size={20} /></button></header>
       <div className="tool-dialog-content">{children}</div>
     </div>
   </div>, document.body);

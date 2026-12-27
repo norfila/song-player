@@ -2,6 +2,8 @@
 .window-titlebar { height: var(--titlebar-height); display: flex; align-items: stretch; background: var(--sidebar); border-bottom: 1px solid var(--border); position: relative; z-index: 70; user-select: none; flex-shrink: 0; }
 .titlebar-brand { display: flex; align-items: center; gap: calc(9px * var(--spacing)); color: var(--text); padding: 0 calc(18px * var(--spacing)); font-size: calc(12px * var(--font-scale)); font-weight: 600; }
 .titlebar-brand svg { color: var(--accent); }
+/* The line below takes one pixel of the height. With one above, icons do not start between two pixels. */
+.titlebar-brand, .window-controls > button { padding-top: 1px !important; }
 .titlebar-menus { display: flex; align-items: stretch; gap: calc(1px * var(--spacing)); padding: calc(5px * var(--spacing)) 0; }
 .titlebar-menu-wrap { display: flex; position: relative; }
 .titlebar-menu-button { padding: 0 calc(12px * var(--spacing)); border-radius: calc(var(--radius) * 0.5); font-size: calc(12px * var(--font-scale)); color: var(--secondary); }

@@ -318,7 +318,8 @@ impl PlayerService {
                 "shortcuts" => settings.shortcuts = validate_shortcuts(decode(value)?)?,
                 "layout" => {
                     let value: Layout = decode(value)?;
-                    if !finite_range(value.panel_widths.sidebar, 160., 360.)
+                    let sidebar = value.panel_widths.sidebar;
+                    if (sidebar != crate::SIDEBAR_ICONS && !finite_range(sidebar, 160., 360.))
                         || !finite_range(value.panel_widths.queue, 240., 560.)
                     {
                         return Err(invalid("Invalid panel widths"));

@@ -4,6 +4,9 @@ import { isMac } from './platform.ts';
 import { defaultGlobalSearch, resolveShortcuts, SHORTCUT_ACTIONS, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
 import type { EqualizerSettings, GainGrouping, GlobalSearchSettings, StatisticsSettings } from './backend/expansion-types';
 
+/** The width of the sidebar that shows only its icons. */
+export const SIDEBAR_ICONS = 64;
+
 export const TRANSFER_SECTIONS = ['general', 'appearance', 'audio', 'shortcuts', 'layout', 'device', 'library'] as const;
 export type TransferSection = typeof TRANSFER_SECTIONS[number];
 export const PORTABLE_SECTIONS: TransferSection[] = ['general', 'appearance', 'audio', 'shortcuts', 'layout'];
@@ -59,7 +62,7 @@ export function parseSettingsDocument(value: unknown, mac = isMac): SettingsDocu
   }
   if (sections.layout !== undefined) {
     const item = sections.layout;
-    if (!object(item) || !keysOnly(item, ['panelWidths', 'seekbarStyle']) || (item.seekbarStyle !== undefined && item.seekbarStyle !== 'line' && item.seekbarStyle !== 'waveform') || !object(item.panelWidths) || !keysOnly(item.panelWidths, ['sidebar', 'queue']) || !bounded(item.panelWidths.sidebar, 160, 360) || !bounded(item.panelWidths.queue, 240, 560)) return invalid();
+    if (!object(item) || !keysOnly(item, ['panelWidths', 'seekbarStyle']) || (item.seekbarStyle !== undefined && item.seekbarStyle !== 'line' && item.seekbarStyle !== 'waveform') || !object(item.panelWidths) || !keysOnly(item.panelWidths, ['sidebar', 'queue']) || (item.panelWidths.sidebar !== SIDEBAR_ICONS && !bounded(item.panelWidths.sidebar, 160, 360)) || !bounded(item.panelWidths.queue, 240, 560)) return invalid();
   }
   if (sections.device !== undefined) {
     const item = sections.device;

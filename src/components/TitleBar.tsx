@@ -105,7 +105,7 @@ export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings,
   };
   useMenuBar(inMenuBar ? macMenus(t, { ...items, settings, quit }, { fullscreen, dialogOpen, onError }) : null, onError);
   if (inMenuBar) return <header className={`window-titlebar is-mac ${fullscreen ? 'is-fullscreen' : ''}`} data-tauri-drag-region="deep">
-    <div className="titlebar-brand"><AudioLines size={19} /><span>{t('app.productName')}</span></div>
+    <div className="titlebar-brand"><AudioLines size={20} /><span>{t('app.productName')}</span></div>
   </header>;
 
   items.file.push(quit);
@@ -113,7 +113,7 @@ export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings,
   const choose = (item: MenuEntry) => { const current = menu; setMenu(null); if (current) trigger.current[current]?.focus(); item.action?.(); };
 
   return <header className="window-titlebar" ref={root}>
-    <div className="titlebar-brand" data-tauri-drag-region><AudioLines size={19} data-tauri-drag-region /><span data-tauri-drag-region>{t('app.productName')}</span></div>
+    <div className="titlebar-brand" data-tauri-drag-region><AudioLines size={20} data-tauri-drag-region /><span data-tauri-drag-region>{t('app.productName')}</span></div>
     <nav className="titlebar-menus" role="menubar" aria-label={t('window.menu')}>
       {names.map(name => <div key={name} className="titlebar-menu-wrap">
         <button ref={element => { trigger.current[name] = element; }} role="menuitem" aria-haspopup="menu" aria-expanded={menu === name} className={`titlebar-menu-button ${menu === name ? 'open' : ''}`} onClick={() => setMenu(menu === name ? null : name)} onPointerEnter={() => { if (menu) setMenu(name); }} onKeyDown={event => {
@@ -134,7 +134,7 @@ export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings,
     <div className="titlebar-drag" data-tauri-drag-region aria-hidden="true" />
     <div className="window-controls">
       <button title={t('window.minimize')} aria-label={t('window.minimize')} disabled={!isDesktop} onClick={() => native(() => getCurrentWindow().minimize())}><Minus size={16} /></button>
-      <button title={t(maximized ? 'window.restore' : 'window.maximize')} aria-label={t(maximized ? 'window.restore' : 'window.maximize')} disabled={!isDesktop} onClick={toggleMaximize}>{maximized ? <Copy size={13} /> : <Square size={13} />}</button>
+      <button title={t(maximized ? 'window.restore' : 'window.maximize')} aria-label={t(maximized ? 'window.restore' : 'window.maximize')} disabled={!isDesktop} onClick={toggleMaximize}>{maximized ? <Copy size={14} /> : <Square size={14} />}</button>
       <button className="window-close" title={t('window.close')} aria-label={t('window.close')} disabled={!isDesktop} onClick={closeWindow}><X size={18} /></button>
     </div>
   </header>;

@@ -30,12 +30,12 @@ export function SessionCleanupMenu({ snapshot, onCommand }: { snapshot: AppSnaps
   const remove = (sessionIds: string[]) => { setOpen(false); void onCommand({ type: 'delete_sessions', sessionIds }); };
 
   return <div className="menu-wrap">
-    <button className="icon-button danger session-cleanup-button" title={t('session.cleanup')} aria-label={t('session.cleanup')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Trash2 size={17} /></button>
+    <button className="icon-button danger session-cleanup-button" title={t('session.cleanup')} aria-label={t('session.cleanup')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Trash2 size={18} /></button>
     {open && <>
       <button className="menu-dismiss" aria-label={t('app.close')} onClick={() => setOpen(false)} />
       <div className="context-menu session-cleanup-context" role="menu" aria-label={t('session.cleanup')}>
         {options.map(option => <button key={option.key} role="menuitem" className="danger" disabled={!option.ids.length} onClick={() => remove(option.ids)}>
-          <Trash2 size={15} /><span>{t(option.key)}</span><span className="menu-count">{option.ids.length}</span>
+          <Trash2 size={16} /><span>{t(option.key)}</span><span className="menu-count">{option.ids.length}</span>
         </button>)}
       </div>
     </>}

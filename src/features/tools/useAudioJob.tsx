@@ -26,7 +26,7 @@ export function AudioJobProgress({ job, onCancel }: { job: AudioJob | null; onCa
   if (!job) return null;
   const running = job.status === 'running';
   return <div className={`tool-job ${job.status === 'failed' ? 'tool-error' : ''}`} role={job.status === 'failed' ? 'alert' : 'status'}>
-    <div className="tool-job-heading"><span>{running && <LoaderCircle size={15} className="spin" />}{t(`features.jobs.${job.kind}.${job.status}`)}</span>{running && <button className="icon-button" title={t('features.common.cancel')} aria-label={t('features.common.cancel')} onClick={onCancel}><X size={16} /></button>}</div>
+    <div className="tool-job-heading"><span>{running && <LoaderCircle size={16} className="spin" />}{t(`features.jobs.${job.kind}.${job.status}`)}</span>{running && <button className="icon-button" title={t('features.common.cancel')} aria-label={t('features.common.cancel')} onClick={onCancel}><X size={16} /></button>}</div>
     {running && <progress max={1} value={Math.max(0, Math.min(1, job.progress))} aria-label={t(`features.jobs.${job.kind}.running`)} />}
     {job.status === 'completed' && job.outputPath && <p className="tool-output-path">{job.outputPath}</p>}
     {job.status === 'failed' && <p>{t('features.jobs.failedHint')}</p>}

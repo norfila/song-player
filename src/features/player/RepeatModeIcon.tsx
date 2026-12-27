@@ -23,8 +23,8 @@ export function RepeatModeIcon({ mode, size = 18, className = '', ...props }: Pr
     {...props}
   >
     {mode === 'off' ? <>
-      <path d="M3 16h18m-4-4 4 4-4 4" />
-      <path d="m10 6 2-1.5v7m-2 0h4" strokeWidth={1.8} />
+      <path d="M3 17h18m-4-4 4 4-4 4" />
+      <path d="m10 5.5 2-1.5v7m-2 0h4" strokeWidth={1.8} />
     </> : <>
       <path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14m-14 16-4-4 4-4m14-1v1a4 4 0 0 1-4 4H3" />
       {mode === 'all' ? <g strokeWidth={1.8}>

@@ -13,9 +13,18 @@
   the file manager. The quick search works inside the app only.
 - The license texts of everything that is built in come with the app, in the
   folder `licenses`.
+- The sidebar can be pulled so narrow that only its icons are left; pointing at
+  one shows its name.
+
+### Changed
+
+- The menu for repeating is narrower and marks the chosen entry by its colour
+  alone.
 
 ### Fixed
 
+- Icons are sharp on screens that show one pixel per point, above all shuffle,
+  repeat and pause.
 - The songs of a music folder that cannot be read stay in the library, and a
   message names the folder.
 - While nothing plays, the app no longer keeps the processor busy, and it saves

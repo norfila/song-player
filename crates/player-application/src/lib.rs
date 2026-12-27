@@ -136,6 +136,9 @@ impl Default for PanelWidths {
         }
     }
 }
+/// The width of the sidebar that shows only its icons.
+pub(crate) const SIDEBAR_ICONS: f64 = 64.;
+
 impl PanelWidths {
     fn bounded(sidebar: f64, queue: f64) -> AppResult<Self> {
         if !sidebar.is_finite() || !queue.is_finite() {
@@ -145,7 +148,11 @@ impl PanelWidths {
             ));
         }
         Ok(Self {
-            sidebar: sidebar.clamp(160., 360.),
+            sidebar: if sidebar < (SIDEBAR_ICONS + 160.) / 2. {
+                SIDEBAR_ICONS
+            } else {
+                sidebar.clamp(160., 360.)
+            },
             queue: queue.clamp(240., 560.),
         })
     }

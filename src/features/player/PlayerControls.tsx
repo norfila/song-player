@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { AppSnapshot, Playback, PlayerCommand, SeekbarStyle } from '../../lib/backend/types';
 import { time } from '../../lib/format';
+import { usePixelSnap } from '../../lib/usePixelSnap';
 import { consumeVolumeWheel } from '../../lib/volume-wheel';
 import { RepeatControl, ShuffleControl } from './PlaybackModes';
+import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './TransportIcons';
 import { WaveformSeek } from './WaveformSeek';
 
 type Command = (value: PlayerCommand) => Promise<void>;
@@ -155,11 +157,13 @@ export function TransportControls({ snapshot, onCommand, expanded = false }: { s
   const disabled = !session?.entries.length;
   const repeat = session?.repeat || 'off';
   const shuffle = session?.orderMode.startsWith('shuffle') || false;
-  return <div className={`transport ${expanded ? 'transport-expanded' : ''}`}>
-    <ShuffleControl enabled={shuffle} disabled={disabled} onCommand={onCommand} size={expanded ? 22 : 17} />
-    <button className="icon-button transport-skip" title={t('player.previous')} aria-label={t('player.previous')} disabled={disabled} onClick={() => void onCommand({ type: 'previous' })}><SkipBack size={expanded ? 25 : 20} fill="currentColor" /></button>
-    <button className="play-button" title={t(playing ? 'player.pause' : 'player.play')} aria-label={t(playing ? 'player.pause' : 'player.play')} disabled={disabled} onClick={() => void onCommand({ type: 'play_pause' })}>{playing ? <Pause size={expanded ? 30 : 20} fill="currentColor" /> : <Play size={expanded ? 30 : 20} fill="currentColor" />}</button>
-    <button className="icon-button transport-skip" title={t('player.next')} aria-label={t('player.next')} disabled={disabled} onClick={() => void onCommand({ type: 'next' })}><SkipForward size={expanded ? 25 : 20} fill="currentColor" /></button>
-    <RepeatControl mode={repeat} disabled={disabled} onCommand={onCommand} size={expanded ? 22 : 17} />
+  const row = useRef<HTMLDivElement>(null);
+  usePixelSnap(row);
+  return <div ref={row} className={`transport ${expanded ? 'transport-expanded' : ''}`}>
+    <ShuffleControl enabled={shuffle} disabled={disabled} onCommand={onCommand} size={expanded ? 24 : 18} />
+    <button className="icon-button transport-skip" title={t('player.previous')} aria-label={t('player.previous')} disabled={disabled} onClick={() => void onCommand({ type: 'previous' })}><PreviousIcon size={expanded ? 26 : 20} /></button>
+    <button className="play-button" title={t(playing ? 'player.pause' : 'player.play')} aria-label={t(playing ? 'player.pause' : 'player.play')} disabled={disabled} onClick={() => void onCommand({ type: 'play_pause' })}>{playing ? <PauseIcon size={expanded ? 30 : 20} /> : <PlayIcon size={expanded ? 30 : 20} />}</button>
+    <button className="icon-button transport-skip" title={t('player.next')} aria-label={t('player.next')} disabled={disabled} onClick={() => void onCommand({ type: 'next' })}><NextIcon size={expanded ? 26 : 20} /></button>
+    <RepeatControl mode={repeat} disabled={disabled} onCommand={onCommand} size={expanded ? 24 : 18} />
   </div>;
 }

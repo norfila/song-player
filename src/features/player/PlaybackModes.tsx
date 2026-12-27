@@ -14,7 +14,7 @@ interface ModeControlProps {
   size?: number;
 }
 
-export function ShuffleControl({ enabled, onCommand, disabled = false, size = 17 }: ModeControlProps & { enabled: boolean }) {
+export function ShuffleControl({ enabled, onCommand, disabled = false, size = 18 }: ModeControlProps & { enabled: boolean }) {
   const { t } = useTranslation();
   const label = t(enabled ? 'player.shuffleOn' : 'player.shuffleOff');
   return <button
@@ -26,12 +26,12 @@ export function ShuffleControl({ enabled, onCommand, disabled = false, size = 17
     disabled={disabled}
     onClick={() => void onCommand({ type: 'set_shuffle', enabled: !enabled })}
   >
-    {enabled ? <Shuffle size={size} strokeWidth={1.8} aria-hidden="true" /> : <svg
+    {enabled ? <Shuffle size={size} aria-hidden="true" /> : <svg
       width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
     >
-      <path d="M3 7h18M17 3l4 4-4 4" />
-      <path d="M3 17h18M17 13l4 4-4 4" />
+      <path d="M3 7.67h18m-4-4 4 4-4 4" />
+      <path d="M3 17h18m-4-4 4 4-4 4" />
     </svg>}
   </button>;
 }
@@ -40,7 +40,7 @@ const modes: RepeatMode[] = ['off', 'all', 'one'];
 const repeatKeys = { off: 'player.repeatOff', all: 'player.repeatAll', one: 'player.repeatOne' } as const;
 
 /** One shared repeat menu for the mini player and Now Playing page. */
-export function RepeatControl({ mode, onCommand, disabled = false, size = 17 }: ModeControlProps & { mode: RepeatMode }) {
+export function RepeatControl({ mode, onCommand, disabled = false, size = 18 }: ModeControlProps & { mode: RepeatMode }) {
   const { t } = useTranslation();
   const menuId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -98,11 +98,11 @@ export function RepeatControl({ mode, onCommand, disabled = false, size = 17 }: 
       const above = Math.max(0, rect.top - gap - margin);
       const menuHeight = menu.current.scrollHeight;
       const goesUp = below < menuHeight && above > below;
-      const width = Math.min(Math.max(rect.width, 278), viewportWidth - margin * 2);
+      const width = Math.min(Math.ceil(menu.current.getBoundingClientRect().width), viewportWidth - margin * 2);
       setPosition({
         position: 'fixed',
         left: Math.max(margin, Math.min(rect.left, viewportWidth - width - margin)),
-        width,
+        maxWidth: viewportWidth - margin * 2,
         maxHeight: Math.min(320, goesUp ? above : below),
         ...(goesUp ? { bottom: viewportHeight - rect.top + gap } : { top: rect.bottom + gap }),
       });
@@ -195,7 +195,6 @@ export function RepeatControl({ mode, onCommand, disabled = false, size = 17 }: 
         >
           <RepeatModeIcon mode={value} size={18} />
           <span>{t(repeatKeys[value])}</span>
-          <span className="playback-repeat-radio" aria-hidden="true" />
         </button>;
       })}
     </div>, document.body)}

@@ -50,6 +50,6 @@ export function SleepTimerDialog({ snapshot, onCommand, onClose }: Omit<Props, '
     <p className="tool-hint">{t('features.sleep.queueHint')}</p>
     {snapshot.sleepTimer && <button className="button quiet" disabled={busy} onClick={() => {
       setBusy(true); void onCommand({ type: 'cancel_sleep_timer' }).then(onClose).catch(() => setError(true)).finally(() => setBusy(false));
-    }}><X size={15} />{t('features.sleep.cancel')}</button>}
+    }}><X size={16} />{t('features.sleep.cancel')}</button>}
   </ToolDialog>;
 }

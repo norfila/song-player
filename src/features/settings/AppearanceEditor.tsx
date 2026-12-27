@@ -97,7 +97,7 @@ export function AppearanceEditor({ value, onChange, onPreview, onImport, onExpor
         onClick={() => { setDraft(current => ({ ...current, activeThemeId: theme.id })); setError(null); }}>
         <span className="theme-thumbnail" aria-hidden="true" style={{ '--sample-bg': theme.colors.background, '--sample-sidebar': theme.colors.sidebar, '--sample-panel': theme.colors.panel, '--sample-accent': theme.colors.accent, '--sample-text': theme.colors.text } as CSSProperties}>
           <i className="sample-sidebar" /><i className="sample-heading" /><i className="sample-track sample-track-one" /><i className="sample-track sample-track-two" /><i className="sample-player"><i /></i>
-        </span><span className="theme-preset-name">{themeName(theme)}{theme.id === draft.activeThemeId && <Check size={15} />}</span>
+        </span><span className="theme-preset-name">{themeName(theme)}{theme.id === draft.activeThemeId && <Check size={16} />}</span>
       </button>)}
     </div>
     <div className="theme-editor-heading" data-setting-id="appearance-customize" tabIndex={-1}><div><h3>{custom ? t('appearance.customize') : themeName(selected)}</h3><p>{custom ? t('appearance.previewHint') : t('appearance.builtinHint')}</p></div>

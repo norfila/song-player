@@ -35,8 +35,6 @@
 .transport-expanded { justify-content: space-between; gap: calc(17px * var(--spacing)); margin-top: 24px; }
 .transport-expanded .play-button { width: 64px; height: 64px; }
 .transport-expanded .transport-skip, .transport-expanded .transport-mode { width: 44px; height: 44px; }
-.transport-expanded .play-button > svg { margin-left: 0; }
-.transport-expanded .play-button > svg.lucide-play { margin-left: 3px; }
 .now-audio-row { display: flex; align-items: center; justify-content: space-between; gap: calc(20px * var(--spacing)); border-top: 1px solid color-mix(in srgb, var(--accent) 10.20%, transparent); padding: calc(16px * var(--spacing)) 0; margin-top: 24px; }
 .now-control-label { font-size: calc(12px * var(--font-scale)); color: var(--secondary); }
 .now-audio-row .volume-controls { width: 65%; max-width: 260px; justify-self: auto; }

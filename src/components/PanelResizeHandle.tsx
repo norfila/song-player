@@ -7,6 +7,8 @@ interface PanelResizeHandleProps {
   min: number;
   max: number;
   defaultValue: number;
+  /** A narrower width the panel snaps to below its minimum. Nothing between the two is possible. */
+  collapsed?: number;
   label: string;
   controls?: string;
   /** Side toward which the panel grows: right for the sidebar, left for the queue. */
@@ -19,7 +21,7 @@ interface PanelResizeHandleProps {
 }
 
 /** A captured pointer keeps resizing independent of queue-item dragging. */
-export function PanelResizeHandle({ value, min, max, defaultValue, label, controls, direction = 'right', className = '', style, onChange, onCommit }: PanelResizeHandleProps) {
+export function PanelResizeHandle({ value, min, max, defaultValue, collapsed, label, controls, direction = 'right', className = '', style, onChange, onCommit }: PanelResizeHandleProps) {
   const handle = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointerId: number; startX: number; startValue: number } | null>(null);
   const liveValue = useRef(value);
@@ -27,7 +29,7 @@ export function PanelResizeHandle({ value, min, max, defaultValue, label, contro
   liveValue.current = value;
   const sign = direction === 'right' ? 1 : -1;
   const upperBound = Math.max(min, max);
-  const clamp = (width: number) => Math.min(upperBound, Math.max(min, Math.round(width)));
+  const clamp = (width: number) => collapsed !== undefined && width < (collapsed + min) / 2 ? collapsed : Math.min(upperBound, Math.max(min, Math.round(width)));
 
   useEffect(() => {
     if (!dragging) return;
@@ -80,10 +82,13 @@ export function PanelResizeHandle({ value, min, max, defaultValue, label, contro
       return;
     }
     let next: number;
-    if (event.key === 'Home') next = min;
+    if (event.key === 'Home') next = collapsed ?? min;
     else if (event.key === 'End') next = upperBound;
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      next = value + (event.key === 'ArrowRight' ? 1 : -1) * sign * (event.shiftKey ? 32 : 8);
+      const wider = (event.key === 'ArrowRight' ? 1 : -1) * sign;
+      next = value + wider * (event.shiftKey ? 32 : 8);
+      if (collapsed !== undefined && value === collapsed) next = wider > 0 ? min : collapsed;
+      else if (collapsed !== undefined && value === min && wider < 0) next = collapsed;
     } else return;
     event.preventDefault();
     event.stopPropagation();
@@ -98,7 +103,7 @@ export function PanelResizeHandle({ value, min, max, defaultValue, label, contro
     aria-label={label}
     aria-controls={controls}
     aria-orientation="vertical"
-    aria-valuemin={min}
+    aria-valuemin={collapsed ?? min}
     aria-valuemax={upperBound}
     aria-valuenow={Math.round(value)}
     aria-valuetext={`${Math.round(value)} px`}

@@ -12,6 +12,12 @@ test('portable categories are selected while machine-specific values require an 
   assert.deepEqual(defaultImportSections(parsed), ['general']);
 });
 
+test('the sidebar may be as narrow as its icons, but nothing between that and its lowest width', () => {
+  const layout = sidebar => document({ layout: { panelWidths: { sidebar, queue: 310 } } });
+  for (const width of [64, 160, 360]) assert.equal(parseSettingsDocument(layout(width)).sections.layout.panelWidths.sidebar, width);
+  for (const width of [63, 100, 159, 361]) assert.throws(() => parseSettingsDocument(layout(width)));
+});
+
 test('backup review rejects wrong formats, future versions, unknown categories and malformed values', () => {
   for (const invalid of [
     { ...document({}), format: 'song-player-theme' },

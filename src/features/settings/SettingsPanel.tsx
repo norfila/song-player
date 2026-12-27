@@ -189,18 +189,18 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
 
   return <div className="settings-content settings-workspace">
     <div className="settings-search">
-      <Search size={17} aria-hidden="true" />
+      <Search size={18} aria-hidden="true" />
       <input ref={searchRef} data-settings-search type="search" value={query} onChange={event => setQuery(event.target.value)}
         placeholder={t('settingsNav.searchPlaceholder')} aria-label={t('settingsNav.searchPlaceholder')}
         aria-controls="settings-category-content" autoComplete="off" autoCorrect="off" spellCheck={false} />
       {query ? <button className="icon-button" type="button" title={t('settingsNav.clearSearch')} aria-label={t('settingsNav.clearSearch')}
-        onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={15} /></button> : shortcuts.search ? <kbd>{formatShortcut(shortcuts.search)}</kbd> : null}
+        onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={16} /></button> : shortcuts.search ? <kbd>{formatShortcut(shortcuts.search)}</kbd> : null}
     </div>
     <div className="settings-workspace-body">
       <nav className="settings-category-nav" aria-label={t('settingsNav.navigation')}>
         {CATEGORIES.map(({ id, icon: Icon }) => <button type="button" key={id} className={`settings-category-button${category === id && !terms.length ? ' active' : ''}`}
           aria-current={category === id && !terms.length ? 'page' : undefined} aria-controls="settings-category-content"
-          onClick={() => openCategory(id)}><Icon size={17} aria-hidden="true" /><span>{t(`settingsNav.categories.${id}`)}</span></button>)}
+          onClick={() => openCategory(id)}><Icon size={18} aria-hidden="true" /><span>{t(`settingsNav.categories.${id}`)}</span></button>)}
       </nav>
       <div className="settings-category-content" ref={contentRef} id="settings-category-content">
         {terms.length > 0 && <section className="settings-search-results" aria-labelledby="settings-search-heading">
@@ -209,7 +209,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
           {results.length > 0 ? <div className="settings-results-list">{results.map((entry, index) => <button className="settings-search-result" type="button" key={`${entry.id}-${index}`} onClick={() => openResult(entry)}>
             <span><small>{t('settings.title')}<ChevronRight size={10} aria-hidden="true" />{t(`settingsNav.categories.${entry.category}`)}</small><strong>{entry.title}</strong><span>{entry.description}</span></span>
             <ChevronRight size={16} aria-hidden="true" />
-          </button>)}</div> : <div className="settings-search-empty"><Search size={27} /><p>{t('settingsNav.noResults')}</p><span>{t('settingsNav.noResultsHint')}</span></div>}
+          </button>)}</div> : <div className="settings-search-empty"><Search size={28} /><p>{t('settingsNav.noResults')}</p><span>{t('settingsNav.noResultsHint')}</span></div>}
         </section>}
         <div className="settings-current-category" hidden={terms.length > 0}>
           <div className="settings-category-intro">
@@ -256,17 +256,17 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
                   value={snapshot.settings.outputDevice} disabled={audioUnavailable}
                   onChange={id => void command({ type: 'set_audio_device', id })}
                   options={[{ value: 'auto', label: t('settings.defaultOutput') }, ...devices.filter(device => device.id !== 'auto').map(device => ({ value: device.id, label: device.name }))]} />
-                <button className="icon-button" disabled={!isDesktop} title={t('settings.refreshDevices')} onClick={refreshDevices}><RefreshCw size={15} /></button>
+                <button className="icon-button" disabled={!isDesktop} title={t('settings.refreshDevices')} onClick={refreshDevices}><RefreshCw size={16} /></button>
               </div>
             </div>
           </SettingsSection>{audioPanel}</>}
           {category === 'library' && <><SettingsSection title={t('settings.folders')}>
             <div data-setting-id="folders" tabIndex={-1} className={highlighted === 'folders' ? 'setting-search-highlight' : ''}>
               {snapshot.libraryFolders.length ? snapshot.libraryFolders.map(path => <div className="setting-row folder-setting" key={path}>
-                <Folder size={19} /><div className="truncate"><label>{basename(path)}</label><p title={path} className="truncate">{path}</p></div>
+                <Folder size={20} /><div className="truncate"><label>{basename(path)}</label><p title={path} className="truncate">{path}</p></div>
                 <button className="icon-button danger" title={`${t('library.removeFolder')} · ${t('library.removeFolderHint')}`} onClick={() => void command({ type: 'remove_library_folder', path })}><X size={16} /></button>
               </div>) : <p className="setting-empty">{t('settings.noFolders')}</p>}
-              <button className="button secondary setting-add-folder" onClick={() => void run(() => api.openFolder('library'))}><Plus size={15} />{t('library.addFolder')}</button>
+              <button className="button secondary setting-add-folder" onClick={() => void run(() => api.openFolder('library'))}><Plus size={16} />{t('library.addFolder')}</button>
             </div>
           </SettingsSection>{libraryPanel}</>}
           {category === 'shortcuts' && <><SettingsSection title={t('settings.shortcuts')}>
@@ -277,11 +277,11 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
           {category === 'statistics' && statisticsPanel}
           {category === 'data' && <div data-setting-id="data" tabIndex={-1} className={`settings-external-panel${highlighted === 'data' ? ' setting-search-highlight' : ''}`}>{dataPanel}</div>}
           {category === 'about' && <>
-            <div data-setting-id="about" tabIndex={-1} className={`about-app${highlighted === 'about' ? ' setting-search-highlight' : ''}`}><AudioLines size={29} /><div><h3>{t('app.productName')}</h3><p>{t('settings.aboutDescription')}</p><small>{t('settings.version', { version })}</small></div></div>
+            <div data-setting-id="about" tabIndex={-1} className={`about-app${highlighted === 'about' ? ' setting-search-highlight' : ''}`}><AudioLines size={30} /><div><h3>{t('app.productName')}</h3><p>{t('settings.aboutDescription')}</p><small>{t('settings.version', { version })}</small></div></div>
             <SettingsSection title={t('settings.engine')}>
               <div {...anchorProps('engine')}>
                 <div><label>{t('settings.engine')}</label><p>{t('settings.engineDescription')}</p></div>
-                <span className={`engine-state ${snapshot.engine.available ? 'ready' : ''}`}>{snapshot.engine.available ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}{t(snapshot.engine.available ? 'settings.engineReady' : 'settings.engineUnavailable')}</span>
+                <span className={`engine-state ${snapshot.engine.available ? 'ready' : ''}`}>{snapshot.engine.available ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}{t(snapshot.engine.available ? 'settings.engineReady' : 'settings.engineUnavailable')}</span>
               </div>
               <details className="technical-details"><summary>{t('settings.technicalDetails')}</summary><pre><span>{snapshot.engine.version || 'libmpv'}{snapshot.engine.error ? `\n${snapshot.engine.error}` : ''}</span></pre></details>
             </SettingsSection>

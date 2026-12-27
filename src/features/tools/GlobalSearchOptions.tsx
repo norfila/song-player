@@ -38,6 +38,6 @@ export function GlobalSearchOptions({ snapshot, onResetLearning }: { snapshot: A
     }}>{recording ? t('features.globalSearch.pressKeys') : formatShortcut(binding)}</button></label><button className="button primary" disabled={!isDesktop || busy || recording || (binding === saved.binding && enabled === saved.enabled)} onClick={() => void save()}>{t('features.common.apply')}</button></div>
     <p className="tool-hint">{t('features.globalSearch.bindingHint', platform)}</p></>}
     {error && <p className="tool-error" role="alert">{t(error, platform)}</p>}{message && <p className="tool-success" role="status">{t('features.globalSearch.saved')}</p>}
-    {onResetLearning && <div className="tool-learning-reset">{!isLinux && <p className="tool-hint">{t('features.globalSearch.learningHint')}</p>}<button className="button quiet" onClick={() => { onResetLearning(); setMessage(false); }}><RotateCcw size={15} />{t('features.globalSearch.resetLearning')}</button></div>}
+    {onResetLearning && <div className="tool-learning-reset">{!isLinux && <p className="tool-hint">{t('features.globalSearch.learningHint')}</p>}<button className="button quiet" onClick={() => { onResetLearning(); setMessage(false); }}><RotateCcw size={16} />{t('features.globalSearch.resetLearning')}</button></div>}
   </section>;
 }

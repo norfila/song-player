@@ -32,8 +32,8 @@ export function PlayerBar({ snapshot, onCommand, onInfo, onExpand }: PlayerBarPr
     </div>
     <div className="playerbar-tools">
       <VolumeControl playback={snapshot.playback} onCommand={onCommand} />
-      <button className="icon-button playerbar-info" title={t('library.trackInfo')} aria-label={t('library.trackInfo')} disabled={!track} onClick={() => track && onInfo(track)}><Info size={17} /></button>
-      <button className="icon-button playerbar-expand" title={t('player.expand')} aria-label={t('player.expand')} onClick={onExpand} disabled={!onExpand}><Maximize2 size={17} /></button>
+      <button className="icon-button playerbar-info" title={t('library.trackInfo')} aria-label={t('library.trackInfo')} disabled={!track} onClick={() => track && onInfo(track)}><Info size={18} /></button>
+      <button className="icon-button playerbar-expand" title={t('player.expand')} aria-label={t('player.expand')} onClick={onExpand} disabled={!onExpand}><Maximize2 size={18} /></button>
     </div>
   </footer>;
 }

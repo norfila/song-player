@@ -61,14 +61,14 @@ export function StatisticsPage({ snapshot, onPlay, onOpenSettings }: { snapshot:
   return <section className="statistics-page" aria-label={t('features.statistics.title')}>
     <div className="statistics-toolbar"><div className="statistics-periods" role="group" aria-label={t('features.statistics.period')}>{(['month', 'year', 'all'] as Period[]).map(value => <button key={value} className={period === value ? 'active' : ''} aria-pressed={period === value} onClick={() => setPeriod(value)}>{t(`features.statistics.periods.${value}`)}</button>)}</div>
       {period !== 'all' && <div className="statistics-date-fields">{period === 'month' && <Select className="statistics-month-select" label={t('features.statistics.month')} value={String(month)} options={months} onChange={value => setMonth(Number(value))} />}<Select className="statistics-year-select" label={t('features.statistics.year')} value={String(year)} options={years.map(value => ({ value: String(value), label: String(value) }))} onChange={value => setYear(Number(value))} /></div>}
-      <div className="statistics-toolbar-actions"><button className={`icon-button ${busy ? 'spin' : ''}`} aria-label={t('features.statistics.refresh')} title={t('features.statistics.refresh')} disabled={busy} onClick={() => void refresh()}><RefreshCw size={17} /></button><button className="icon-button" aria-label={t('features.statistics.openSettings')} title={t('features.statistics.openSettings')} onClick={onOpenSettings}><Settings2 size={17} /></button></div>
+      <div className="statistics-toolbar-actions"><button className={`icon-button ${busy ? 'spin' : ''}`} aria-label={t('features.statistics.refresh')} title={t('features.statistics.refresh')} disabled={busy} onClick={() => void refresh()}><RefreshCw size={18} /></button><button className="icon-button" aria-label={t('features.statistics.openSettings')} title={t('features.statistics.openSettings')} onClick={onOpenSettings}><Settings2 size={18} /></button></div>
     </div>
     {error && <p className="tool-error" role="alert">{t('features.common.failed')}</p>}
-    {!saved.enabled && <p className="statistics-disabled"><BarChart3 size={17} />{t('features.statistics.disabled')}</p>}
+    {!saved.enabled && <p className="statistics-disabled"><BarChart3 size={18} />{t('features.statistics.disabled')}</p>}
     <div className="statistics-totals" aria-busy={busy}>
-      <div><Music2 size={19} /><strong>{new Intl.NumberFormat(i18n.language).format(statistics.plays)}</strong><span>{t('features.statistics.plays')}</span></div>
-      <div><Clock3 size={19} /><strong>{displayTime(statistics.listenedSeconds)}</strong><span>{t('features.statistics.listeningTime')}</span></div>
-      <div><Users size={19} /><strong>{new Intl.NumberFormat(i18n.language).format(statistics.artists.length)}</strong><span>{t('features.statistics.artists')}</span></div>
+      <div><Music2 size={20} /><strong>{new Intl.NumberFormat(i18n.language).format(statistics.plays)}</strong><span>{t('features.statistics.plays')}</span></div>
+      <div><Clock3 size={20} /><strong>{displayTime(statistics.listenedSeconds)}</strong><span>{t('features.statistics.listeningTime')}</span></div>
+      <div><Users size={20} /><strong>{new Intl.NumberFormat(i18n.language).format(statistics.artists.length)}</strong><span>{t('features.statistics.artists')}</span></div>
     </div>
     <div className="statistics-ranking-heading"><h2>{t('features.statistics.mostPlayed')}</h2><Select value={metric} onChange={setMetric} label={t('features.statistics.rankBy')} options={[{ value: 'plays', label: t('features.statistics.byPlays') }, { value: 'time', label: t('features.statistics.byTime') }]} /></div>
     {!tracks.length ? <div className="statistics-empty"><BarChart3 size={32} /><h3>{t('features.statistics.empty')}</h3><p>{t('features.statistics.emptyHint')}</p></div> : <div className="statistics-rankings">

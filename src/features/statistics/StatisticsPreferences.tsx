@@ -46,15 +46,15 @@ export function StatisticsPreferences({ snapshot, onCommand }: { snapshot: AppSn
       <p className="tool-hint">{t('features.statistics.recalculateHint')}</p>
     </div>
     <div className="tool-actions statistics-data-actions">
-      <button type="button" className="button quiet" disabled={!isDesktop || busy} onClick={() => void operation(async () => { if (await api.exportHistoryFile()) setFeedback('exported'); })}><Download size={15} />{t('features.statistics.export')}</button>
-      <button type="button" className="button quiet danger" disabled={!isDesktop || busy} onClick={() => { setError(false); setClearOpen(true); }}><Trash2 size={15} />{t('features.statistics.clear')}</button>
+      <button type="button" className="button quiet" disabled={!isDesktop || busy} onClick={() => void operation(async () => { if (await api.exportHistoryFile()) setFeedback('exported'); })}><Download size={16} />{t('features.statistics.export')}</button>
+      <button type="button" className="button quiet danger" disabled={!isDesktop || busy} onClick={() => { setError(false); setClearOpen(true); }}><Trash2 size={16} />{t('features.statistics.clear')}</button>
     </div>
     {clearOpen && <ToolDialog title={t('features.statistics.clearTitle')} onClose={() => { if (!busy) setClearOpen(false); }}>
       <p className="tool-description">{t('features.statistics.clearHint')}</p>
       {error && <p className="tool-error" role="alert">{t('features.common.failed')}</p>}
       <div className="tool-actions tool-dialog-actions">
         <button type="button" className="button quiet" disabled={busy} onClick={() => setClearOpen(false)}>{t('features.common.cancel')}</button>
-        <button type="button" className="button danger tool-destructive" disabled={busy} onClick={() => void operation(async () => { await api.clearStatistics(); setClearOpen(false); setFeedback('cleared'); })}><Trash2 size={15} />{t('features.statistics.clearConfirm')}</button>
+        <button type="button" className="button danger tool-destructive" disabled={busy} onClick={() => void operation(async () => { await api.clearStatistics(); setClearOpen(false); setFeedback('cleared'); })}><Trash2 size={16} />{t('features.statistics.clearConfirm')}</button>
       </div>
     </ToolDialog>}
   </section>;

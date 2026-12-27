@@ -682,7 +682,7 @@ fn old_saved_settings_receive_desktop_defaults_without_losing_audio_preferences(
     assert_eq!(settings.language, "en");
     assert_eq!(settings.volume, 31.5);
     assert!(settings.muted);
-    assert_eq!(settings.close_to_tray, cfg!(target_os = "macos"));
+    assert_eq!(settings.close_to_tray, !cfg!(windows));
     assert!(settings.default_app_reminder);
     assert_eq!(settings.shortcuts["nowPlaying"], "Ctrl+Shift+KeyP");
     assert_eq!(settings.panel_widths.sidebar, 220.);

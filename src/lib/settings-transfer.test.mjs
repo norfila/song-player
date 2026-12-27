@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { availableSections, defaultImportSections, keepRunningOnMac, parseSettingsDocument } from './settings-transfer.ts';
+import { availableSections, defaultImportSections, keepRunning, parseSettingsDocument } from './settings-transfer.ts';
 import { BUILTIN_THEMES } from './theme.ts';
 import { DEFAULT_SHORTCUTS } from './shortcuts.ts';
 
@@ -107,14 +107,14 @@ test('a file with every setting from Windows can be read on a Mac', () => {
   assert.equal(parseSettingsDocument(mac).sections.shortcuts.toggleQueue, 'Ctrl+Alt+KeyU');
 });
 
-test('a backup can let a Mac keep playing after closing, but does not stop that', () => {
+test('a backup can let a Mac or Linux keep playing after closing, but does not stop that', () => {
   const imported = (closeToTray, current, mac) => {
     const parsed = parseSettingsDocument(document({ general: { language: 'en', closeToTray } }), mac);
-    return [keepRunningOnMac(parsed, current, mac), parsed.sections.general];
+    return [keepRunning(parsed, current, mac), parsed.sections.general];
   };
   assert.deepEqual(imported(false, true, true), [true, { language: 'en', closeToTray: true }]);
   assert.deepEqual(imported(false, false, true), [false, { language: 'en', closeToTray: false }]);
   assert.deepEqual(imported(true, false, true), [false, { language: 'en', closeToTray: true }]);
   assert.deepEqual(imported(false, true, false), [false, { language: 'en', closeToTray: false }]);
-  assert.equal(keepRunningOnMac(document({ layout: {} }), true, true), false);
+  assert.equal(keepRunning(document({ layout: {} }), true, true), false);
 });

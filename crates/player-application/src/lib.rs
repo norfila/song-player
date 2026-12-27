@@ -312,8 +312,8 @@ impl Default for Settings {
             output_device: "auto".into(),
             replay_gain: false,
             loudness_normalization: false,
-            // Players on a Mac go on without their window.
-            close_to_tray: cfg!(target_os = "macos"),
+            // Players on a Mac and on Linux go on without their window.
+            close_to_tray: !cfg!(windows),
             default_app_reminder: true,
             default_app_hint_seen: false,
             appearance: AppearanceSettings::default(),

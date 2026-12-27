@@ -4,7 +4,7 @@ import { Download, FileJson, LoaderCircle, RotateCcw, Upload, X } from 'lucide-r
 import { api, isDesktop } from '../../lib/backend';
 import type { AppSnapshot } from '../../lib/backend/types';
 import { platform } from '../../lib/platform';
-import { availableSections, defaultImportSections, keepRunningOnMac, parseSettingsDocument, PORTABLE_SECTIONS, TRANSFER_SECTIONS } from '../../lib/settings-transfer';
+import { availableSections, defaultImportSections, keepRunning, parseSettingsDocument, PORTABLE_SECTIONS, TRANSFER_SECTIONS } from '../../lib/settings-transfer';
 import type { SettingsDocument, TransferSection } from '../../lib/settings-transfer';
 import { formatShortcut } from '../../lib/shortcuts';
 import { DEFAULT_APPEARANCE, resolveTheme } from '../../lib/theme';
@@ -123,7 +123,7 @@ export function DataSettingsPanel({ snapshot, onSnapshot }: Props) {
         if (value === null) return;
         setPending(null); setImportSections([]);
         const document = parseSettingsDocument(value);
-        setKeepsRunning(keepRunningOnMac(document, snapshot.settings.closeToTray));
+        setKeepsRunning(keepRunning(document, snapshot.settings.closeToTray));
         setPending(document); setImportSections(defaultImportSections(document));
       }, 'configuration.invalidFile')}><FileJson size={16} />{t('configuration.chooseFile')}</button>
       {pending && <div className="configuration-review" role="region" aria-label={t('configuration.reviewTitle')}>

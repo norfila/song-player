@@ -55,7 +55,7 @@ for (let second = 0; second < 60 && ended === null && !(heard >= ENOUGH && deskt
 }
 let problem = ended ?? (heard < ENOUGH ? `it played ${heard} of ${SECONDS} seconds` : desktop ? null : 'the desktop was not told about the song');
 if (!problem && process.platform === 'linux') {
-  // Closing the window quits the app there, often in the middle of a song.
+  // Quitting there often happens in the middle of a song.
   await wait(1000); // The song may not be quite over yet.
   askAsTheDesktop(`${PLAYER}.Player.Play`);
   await wait(1500);

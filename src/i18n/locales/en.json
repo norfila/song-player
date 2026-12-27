@@ -107,6 +107,10 @@
     "playFolder": "Play folder"
   },
   "player": {
+    "songsMissing_one": "“{{title}}” was not found. Is its folder or drive connected?",
+    "songsMissing_other": "{{count}} songs were not found, “{{title}}” first. Is their folder or drive connected?",
+    "songsFailed_one": "“{{title}}” could not be played.",
+    "songsFailed_other": "{{count}} songs could not be played, “{{title}}” first.",
     "play": "Play",
     "pause": "Pause",
     "stop": "Stop",

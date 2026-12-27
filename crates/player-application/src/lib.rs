@@ -49,11 +49,25 @@ pub struct AudioDevice {
 }
 pub enum AudioEvent {
     FileLoaded,
+    /// With an error, `index` is the song's place among those handed over.
     Ended {
         reason: String,
         error: Option<String>,
+        index: Option<usize>,
     },
 }
+/// Songs that were passed over one after another because they do not play.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FailedSongs {
+    /// The first one.
+    pub title: String,
+    pub count: usize,
+    /// Their files are not there.
+    pub missing: bool,
+}
+/// Looking whether a file is there can take long on a drive in the network.
+const MISSING_CHECKS: usize = 20;
 
 pub trait AudioPort: Send {
     fn command(&mut self, args: &[&str]) -> AppResult<()>;
@@ -634,6 +648,9 @@ pub struct PlayerService {
     consecutive_errors: usize,
     awaiting_load: bool,
     warnings: Vec<String>,
+    failed: Option<FailedSongs>,
+    /// No song has been opened since the last one failed.
+    failing: bool,
     listening: listening::ListeningTracker,
     sleep_timer: Option<SleepTimer>,
     sleep_deadline: Option<Instant>,
@@ -745,6 +762,8 @@ impl PlayerService {
             consecutive_errors: 0,
             awaiting_load: false,
             warnings: vec![],
+            failed: None,
+            failing: false,
             listening: Default::default(),
             sleep_timer: None,
             sleep_deadline: None,
@@ -915,6 +934,42 @@ impl PlayerService {
     pub fn report_warning(&mut self, text: String) {
         self.warning(text);
         self.revision += 1;
+    }
+    fn song_failed(&mut self, index: Option<usize>) {
+        self.failing = true;
+        if let Some(failed) = &mut self.failed {
+            failed.count += 1;
+            if failed.count > MISSING_CHECKS {
+                return;
+            }
+        }
+        let session = self.active().snapshot();
+        let id = index
+            .and_then(|index| self.engine_entries.get(index))
+            .or(session.current_entry_id.as_ref());
+        let entry = session.entries.iter().find(|entry| Some(&entry.id) == id);
+        let Some(track) = entry.map(|entry| &entry.track) else {
+            return;
+        };
+        let missing = !std::path::Path::new(&track.path).exists();
+        match &mut self.failed {
+            Some(failed) => failed.missing &= missing,
+            None => {
+                self.failed = Some(FailedSongs {
+                    title: track.title.clone(),
+                    count: 1,
+                    missing,
+                })
+            }
+        }
+    }
+    /// The songs that were passed over, once: when another one plays or none is left.
+    pub fn take_failed(&mut self) -> Option<FailedSongs> {
+        if self.failing && self.status != "stopped" {
+            return None;
+        }
+        self.failing = false;
+        self.failed.take()
     }
     fn stop(&mut self) -> AppResult<()> {
         self.finish_listening();
@@ -1831,10 +1886,15 @@ impl PlayerService {
             };
             match event {
                 AudioEvent::FileLoaded => self.awaiting_load = false,
-                AudioEvent::Ended { reason, error } if reason == "error" => {
+                AudioEvent::Ended {
+                    reason,
+                    error,
+                    index,
+                } if reason == "error" => {
                     self.consecutive_errors += 1;
                     had_error = true;
                     self.awaiting_load = false;
+                    self.song_failed(index);
                     self.warning(error.unwrap_or_else(|| "Audio file could not be played".into()));
                     changed = true;
                 }
@@ -1901,6 +1961,7 @@ impl PlayerService {
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|v| v.is_finite() && *v >= 0.)
         {
+            self.failing &= had_error;
             // With paused audio, mpv can acknowledge an exact seek and then
             // report the old audio clock until playback resumes. Keep the
             // requested position until the running clock reaches its target.

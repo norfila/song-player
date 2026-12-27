@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import * as dialog from '@tauri-apps/plugin-dialog';
-import type { AppSnapshot, AudioDevice, DefaultAppStatus, ImportMode, Playback, PlayerCommand } from './types';
+import type { AppSnapshot, AudioDevice, DefaultAppStatus, FailedSongs, ImportMode, Playback, PlayerCommand } from './types';
 import { isLinux } from '../platform';
 import { defaultGlobalSearch, DEFAULT_SHORTCUTS } from '../shortcuts';
 import { DEFAULT_APPEARANCE } from '../theme';
@@ -163,12 +163,13 @@ export const api = {
     if (!isDesktop) desktopOnly();
     await invoke('quit_app');
   },
-  async subscribe(onState: (snapshot: AppSnapshot) => void, onPlayback: (playback: Playback) => void, onError?: (error: unknown) => void): Promise<() => void> {
+  async subscribe(onState: (snapshot: AppSnapshot) => void, onPlayback: (playback: Playback) => void, onError?: (error: unknown) => void, onFailed?: (songs: FailedSongs) => void): Promise<() => void> {
     if (!isDesktop) return () => undefined;
     const cleanups = await Promise.all([
       listen<AppSnapshot>('player://state', event => onState(event.payload)),
       listen<Playback>('player://playback', event => onPlayback(event.payload)),
       listen('player://error', event => onError?.(event.payload)),
+      listen<FailedSongs>('player://failed', event => onFailed?.(event.payload)),
     ]);
     return () => cleanups.forEach(cleanup => cleanup());
   },

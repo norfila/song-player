@@ -107,6 +107,10 @@
     "playFolder": "Ordner abspielen"
   },
   "player": {
+    "songsMissing_one": "„{{title}}“ wurde nicht gefunden. Ist der Ordner oder das Laufwerk verbunden?",
+    "songsMissing_other": "{{count}} Lieder wurden nicht gefunden, zuerst „{{title}}“. Ist der Ordner oder das Laufwerk verbunden?",
+    "songsFailed_one": "„{{title}}“ konnte nicht abgespielt werden.",
+    "songsFailed_other": "{{count}} Lieder konnten nicht abgespielt werden, zuerst „{{title}}“.",
     "play": "Abspielen",
     "pause": "Pausieren",
     "stop": "Stoppen",

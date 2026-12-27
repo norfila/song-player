@@ -1106,6 +1106,7 @@ fn a_broken_file_is_skipped_even_with_repeat_one_enabled() {
     engine.lock().unwrap().events.push_back(AudioEvent::Ended {
         reason: "error".into(),
         error: Some("broken file".into()),
+        index: None,
     });
     set_properties(&engine, &[("eof-reached", "yes"), ("idle-active", "yes")]);
     assert!(service.tick());
@@ -1126,12 +1127,65 @@ fn a_burst_of_broken_files_stops_repeat_all_instead_of_restarting_forever() {
         engine.lock().unwrap().events.push_back(AudioEvent::Ended {
             reason: "error".into(),
             error: Some("broken file".into()),
+            index: None,
         });
     }
     set_properties(&engine, &[("eof-reached", "yes"), ("idle-active", "yes")]);
     assert!(service.tick());
     assert_eq!(service.playback().status, "stopped");
     assert_eq!(service.snapshot().warnings.len(), 3);
+}
+
+#[test]
+fn songs_that_are_passed_over_are_named_once() {
+    let (mut service, engine) = create(MemoryStore::default());
+    load(&mut service, 4);
+    let fail = |indexes: &[usize]| {
+        let mut engine = engine.lock().unwrap();
+        for index in indexes {
+            engine.events.push_back(AudioEvent::Ended {
+                reason: "error".into(),
+                error: Some("loading failed".into()),
+                index: Some(*index),
+            });
+        }
+    };
+    service.tick();
+    assert_eq!(service.take_failed(), None);
+    // The first song ends, the second and third are gone, the fourth plays.
+    fail(&[1, 2]);
+    engine.lock().unwrap().properties.remove("time-pos");
+    assert!(service.tick());
+    assert_eq!(service.take_failed(), None, "Another one may follow");
+    set_properties(&engine, &[("playlist-pos", "3"), ("time-pos", "0")]);
+    service.tick();
+    let failed = service.take_failed().unwrap();
+    assert_eq!(
+        (failed.title.as_str(), failed.count, failed.missing),
+        ("Track 2", 2, true)
+    );
+    assert_eq!(service.take_failed(), None, "Only once");
+    // Nothing is left to play.
+    load(&mut service, 1);
+    service.tick();
+    fail(&[0]);
+    set_properties(&engine, &[("eof-reached", "yes"), ("idle-active", "yes")]);
+    service.tick();
+    assert_eq!(service.playback().status, "stopped");
+    assert_eq!(service.take_failed().unwrap().title, "Track 1");
+    // A file that is there and does not play is not missing.
+    let broken = Track {
+        path: concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").into(),
+        ..track(9)
+    };
+    service
+        .ingest(vec![broken], vec![], "play", vec![])
+        .unwrap();
+    service.tick();
+    fail(&[0]);
+    set_properties(&engine, &[("eof-reached", "yes"), ("idle-active", "yes")]);
+    service.tick();
+    assert!(!service.take_failed().unwrap().missing);
 }
 
 #[test]

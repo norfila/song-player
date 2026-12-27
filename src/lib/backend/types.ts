@@ -27,6 +27,8 @@ export interface Settings {
   seekbarStyle?: SeekbarStyle;
 }
 export type SeekbarStyle = 'line' | 'waveform';
+/** Songs that were passed over because they do not play: the first one's title, and whether the files are gone. */
+export interface FailedSongs { title: string; count: number; missing: boolean }
 export interface DefaultAppStatus { supported: boolean; missingExtensions: string[] }
 export interface EngineInfo { available: boolean; version: string; error: string | null }
 export interface Playback {

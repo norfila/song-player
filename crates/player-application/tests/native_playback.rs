@@ -38,7 +38,15 @@ impl AudioPort for NativeAudio {
             .poll_event()
             .map(|event| match event {
                 EngineEvent::TrackChanged { .. } => AudioEvent::FileLoaded,
-                EngineEvent::Ended { reason, error } => AudioEvent::Ended { reason, error },
+                EngineEvent::Ended {
+                    reason,
+                    error,
+                    index,
+                } => AudioEvent::Ended {
+                    reason,
+                    error,
+                    index,
+                },
             })
     }
     fn version(&self) -> String {

@@ -31,9 +31,11 @@ pub enum EngineEvent {
         index: usize,
     },
     /// Every file produces an END_FILE, even before another playlist entry.
+    /// With an error, `index` is the entry's place in the playlist.
     Ended {
         reason: String,
         error: Option<String>,
+        index: Option<usize>,
     },
 }
 
@@ -155,6 +157,8 @@ impl Api {
 pub struct MpvEngine {
     handle: *mut c_void,
     api: Api,
+    /// Where the last broken entry was. The next one is mostly right behind it.
+    last_failed: usize,
 }
 
 // SAFETY: libmpv client API permits calls from arbitrary threads. The client
@@ -211,7 +215,11 @@ impl MpvEngine {
                 "mpv_create returned null",
             ));
         }
-        let engine = Self { handle, api };
+        let engine = Self {
+            handle,
+            api,
+            last_failed: 0,
+        };
         for (option, value) in [
             ("config", "no"),
             ("terminal", "no"),
@@ -337,15 +345,32 @@ impl MpvEngine {
                     } else {
                         None
                     };
+                    let entry = end.playlist_entry_id;
+                    let index = (reason == "error")
+                        .then(|| self.playlist_index(entry))
+                        .flatten();
                     return Some(EngineEvent::Ended {
                         reason: reason.into(),
                         error,
+                        index,
                     });
                 }
                 _ => {}
             }
         }
         None
+    }
+
+    fn playlist_index(&mut self, entry: i64) -> Option<usize> {
+        let count = self.property_string("playlist-count")?.parse().ok()?;
+        let start = self.last_failed.min(count);
+        let entry = entry.to_string();
+        let index = (start..count).chain(0..start).find(|index| {
+            self.property_string(&format!("playlist/{index}/id"))
+                .is_some_and(|id| id == entry)
+        })?;
+        self.last_failed = index;
+        Some(index)
     }
 
     pub fn list_devices(&mut self) -> Vec<AudioDevice> {
@@ -775,23 +800,25 @@ mod tests {
             .join("missing.wav")
             .to_string_lossy()
             .into_owned();
-        engine.command(&["loadfile", &missing, "replace"]).unwrap();
+        // A song that plays, then two that are gone.
+        engine.command(&["loadfile", &path, "replace"]).unwrap();
+        engine.command(&["loadfile", &missing, "append"]).unwrap();
+        engine.command(&["loadfile", &missing, "append"]).unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
-        let mut reported_error = false;
-        while Instant::now() < deadline {
+        let mut failed = vec![];
+        while failed.len() < 2 && Instant::now() < deadline {
             if let Some(EngineEvent::Ended {
                 reason,
                 error: Some(_),
+                index,
             }) = engine.poll_event()
             {
-                if reason == "error" {
-                    reported_error = true;
-                    break;
-                }
+                assert_eq!(reason, "error");
+                failed.push(index);
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert!(reported_error, "Missing file should produce an error event");
+        assert_eq!(failed, [Some(1), Some(2)], "Which files are missing");
         engine.command(&["loadfile", &path, "replace"]).unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
         let mut recovered = false;

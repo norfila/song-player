@@ -12,7 +12,7 @@ import { Dialog } from './components/Dialog';
 import { resetSearchUsage } from './lib/power-search';
 import { SIDEBAR_ICONS } from './lib/settings-transfer';
 import type { SearchDocument } from './lib/power-search';
-import type { ExternalLaunch, Playlist } from './lib/backend/types';
+import type { ExternalLaunch, FailedSongs, Playlist } from './lib/backend/types';
 import { DataSettingsPanel } from './features/settings/DataSettingsPanel';
 import { PlayerBar } from './features/player/PlayerBar';
 import { NowPlaying } from './features/player/NowPlaying';
@@ -108,6 +108,9 @@ export default function App() {
     const key = `errors.${value?.code || 'unknown'}`;
     notify(i18n.t(i18n.exists(key) ? key : 'errors.unknown', platform), true);
   }, [i18n, notify]);
+  const reportFailed = ({ title, count, missing }: FailedSongs) => notify(i18n.t(missing ? 'player.songsMissing' : 'player.songsFailed', { title, count }), true);
+  const reportFailedRef = useRef(reportFailed);
+  reportFailedRef.current = reportFailed;
   const reportErrorRef = useRef(reportError);
   reportErrorRef.current = reportError;
 
@@ -173,7 +176,7 @@ export default function App() {
     const show = (playback: Playback) => { if (alive) setSnapshot(previous => mergePlayback(previous, playback)); };
     // Only on a Mac the music normally goes on without a window.
     const follow = isMac ? followPlayback(document, show) : { receive: show, stop: () => undefined };
-    void api.subscribe(state => { if (alive) accept(state); }, follow.receive, error => { if (alive) reportErrorRef.current(error); }).then(off => { if (alive) unsubscribe = off; else off(); }).catch(error => reportErrorRef.current(error));
+    void api.subscribe(state => { if (alive) accept(state); }, follow.receive, error => { if (alive) reportErrorRef.current(error); }, songs => { if (alive) reportFailedRef.current(songs); }).then(off => { if (alive) unsubscribe = off; else off(); }).catch(error => reportErrorRef.current(error));
     return () => { alive = false; unsubscribe?.(); follow.stop(); clearTimeout(noticeTimer.current); };
   }, []);
 

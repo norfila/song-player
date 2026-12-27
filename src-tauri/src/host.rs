@@ -43,7 +43,15 @@ impl AudioPort for NativeAudio {
     fn poll_event(&mut self) -> Option<AudioEvent> {
         self.0.poll_event().map(|e| match e {
             EngineEvent::TrackChanged { .. } => AudioEvent::FileLoaded,
-            EngineEvent::Ended { reason, error } => AudioEvent::Ended { reason, error },
+            EngineEvent::Ended {
+                reason,
+                error,
+                index,
+            } => AudioEvent::Ended {
+                reason,
+                error,
+                index,
+            },
         })
     }
     fn version(&self) -> String {
@@ -770,6 +778,7 @@ fn spawn_workers(app: AppHandle, running: Arc<AtomicBool>) {
             let state = app.state::<HostState>();
             if let Ok(mut player) = lock_player(&state) {
                 let changed = player.tick();
+                let failed = player.take_failed();
                 ticks += 1;
                 let every_ten_seconds = ticks.is_multiple_of(50);
                 // A window that is still loading can miss an update, so the last
@@ -784,6 +793,9 @@ fn spawn_workers(app: AppHandle, running: Arc<AtomicBool>) {
                     }
                 }
                 drop(player);
+                if let Some(failed) = failed {
+                    let _ = app.emit("player://failed", failed);
+                }
                 if let Some(playback) = playback {
                     let _ = app.emit("player://playback", playback);
                 }

@@ -41,6 +41,66 @@ fn manual_queue_finishes_and_previous_reopens_actual_history() {
     assert_eq!(session.previous().unwrap().track.id, "track-3");
 }
 
+fn shown(session: &Session) -> Vec<String> {
+    let entries = session.snapshot().entries;
+    entries.into_iter().map(|entry| entry.track.id).collect()
+}
+
+#[test]
+fn a_queue_started_in_the_middle_has_the_tracks_before_it_too() {
+    let mut session = Session::new("Folder");
+    session.repeat = RepeatMode::All;
+    let start = session.replace_from((1..=5).map(track).collect(), 2);
+    assert_eq!(start.unwrap().track.id, "track-3");
+    let order = ["track-1", "track-2", "track-3", "track-4", "track-5"];
+    assert_eq!(shown(&session), order);
+    assert_eq!(session.previous().unwrap().track.id, "track-2");
+    assert_eq!(session.previous().unwrap().track.id, "track-1");
+    for expected in order[1..].iter().chain(&order) {
+        assert_eq!(&session.next(false).unwrap().track.id, expected);
+    }
+    session.repeat = RepeatMode::Off;
+    session.replace_from((1..=5).map(track).collect(), 2);
+    let after = drain(&mut session);
+    assert_eq!(after.len(), 2, "without repeating it ends after the last");
+}
+
+#[test]
+fn a_shuffled_queue_starts_with_the_chosen_track_and_plays_all_others() {
+    let mut session = Session::new("Shuffled");
+    session.set_order(PlayOrder::ShuffleTracks);
+    let start = session.replace_from((1..=6).map(track).collect(), 3);
+    assert_eq!(start.unwrap().track.id, "track-4");
+    assert_eq!(shown(&session)[0], "track-4");
+    let mut rest: Vec<String> = drain(&mut session)
+        .into_iter()
+        .map(|entry| entry.track.id)
+        .collect();
+    rest.sort();
+    assert_eq!(
+        rest,
+        ["track-1", "track-2", "track-3", "track-5", "track-6"]
+    );
+}
+
+#[test]
+fn a_sorted_queue_and_a_very_long_one_keep_their_order_around_the_chosen_track() {
+    let mut session = Session::new("Sorted");
+    session.set_order(PlayOrder::Title);
+    session.replace_from(vec![track(3), track(1), track(2)], 2);
+    assert_eq!(shown(&session), ["track-1", "track-2", "track-3"]);
+    assert_eq!(session.previous().unwrap().track.id, "track-1");
+    session.set_order(PlayOrder::Manual);
+    let long = HISTORY_LIMIT as u32 + 20;
+    session.replace_from((1..=long).map(track).collect(), HISTORY_LIMIT + 10);
+    session.next(true);
+    session.next(true);
+    session.sanitize();
+    let expected: Vec<String> = (1..=long).map(|number| track(number).id).collect();
+    assert_eq!(shown(&session), expected);
+    assert!(session.replace_from(Vec::new(), 0).is_none());
+}
+
 #[test]
 fn repeat_one_observes_end_of_file_but_not_manual_next() {
     let mut session = populated(2);

@@ -370,7 +370,11 @@ fn normalization_can_toggle_during_playback_without_removing_other_audio_filters
         .dispatch(PlayerCommand::SetLoudnessNormalization { enabled: true })
         .unwrap();
     let filters = engine.lock().unwrap().get_property("af").unwrap();
-    assert_eq!(filters.matches("songplayer-loudness").count(), 1, "{filters}");
+    assert_eq!(
+        filters.matches("songplayer-loudness").count(),
+        1,
+        "{filters}"
+    );
     service
         .dispatch(PlayerCommand::SetLoudnessNormalization { enabled: false })
         .unwrap();
@@ -825,6 +829,7 @@ fn native_full_listens_count_at_automatic_track_transition_and_repeat_one_bounda
         .dispatch(PlayerCommand::PlayTracks {
             track_ids: vec!["native-1".into()],
             order_mode: None,
+            start_index: None,
         })
         .unwrap();
     wait_until(&mut service, "partial replacement pass", |s| {

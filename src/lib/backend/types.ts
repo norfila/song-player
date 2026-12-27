@@ -58,7 +58,7 @@ export type PlayerCommand =
   | { type: 'set_order'; mode: PlayOrder }
   | { type: 'play_entry' | 'remove_entry'; entryId: string }
   | { type: 'move_entry'; entryId: string; beforeEntryId: string | null }
-  | { type: 'play_tracks'; trackIds: string[]; orderMode?: PlayOrder }
+  | { type: 'play_tracks'; trackIds: string[]; orderMode?: PlayOrder; startIndex?: number }
   | { type: 'append_tracks' | 'enqueue_next_tracks'; trackIds: string[] }
   | { type: 'new_session'; name: string }
   | { type: 'activate_session' | 'delete_session'; sessionId: string }

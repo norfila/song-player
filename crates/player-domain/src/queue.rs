@@ -178,6 +178,24 @@ impl Session {
         self.append(tracks);
     }
 
+    /// Fills the queue and starts it at the track with this index. In a sorted or
+    /// manual queue the ones before it count as passed: Previous reaches them, and
+    /// Repeat All plays them. A shuffled queue plays them later.
+    pub fn replace_from(&mut self, tracks: Vec<Track>, start: usize) -> Option<QueueEntry> {
+        self.replace(tracks);
+        let id = self.entries.get(start)?.id.clone();
+        let place = self.upcoming.iter().position(|other| other == &id)?;
+        if is_shuffle(self.order_mode) {
+            self.upcoming.remove(place);
+        } else {
+            let after = self.upcoming.split_off(place + 1);
+            self.upcoming.pop();
+            self.history = std::mem::replace(&mut self.upcoming, after);
+        }
+        self.current_entry_id = Some(id);
+        self.current_entry().cloned()
+    }
+
     /// Selects an entry explicitly and starts the remainder at that entry's
     /// displayed position. This makes double-clicking a past row useful as well.
     pub fn play_entry(&mut self, id: &str) -> bool {
@@ -362,8 +380,9 @@ impl Session {
         self.history.retain(|id| valid.contains(id.as_str()));
         self.forward_history
             .retain(|id| valid.contains(id.as_str()));
-        if self.history.len() > HISTORY_LIMIT {
-            self.history.drain(..self.history.len() - HISTORY_LIMIT);
+        let limit = self.history_limit();
+        if self.history.len() > limit {
+            self.history.drain(..self.history.len() - limit);
         }
     }
 
@@ -371,9 +390,14 @@ impl Session {
         self.entries.iter().find(|entry| entry.id == id)
     }
 
+    /// Never shorter than the queue, or its first rows would change their place.
+    fn history_limit(&self) -> usize {
+        HISTORY_LIMIT.max(self.entries.len())
+    }
+
     fn push_history(&mut self, id: String) {
         self.history.push(id);
-        if self.history.len() > HISTORY_LIMIT {
+        if self.history.len() > self.history_limit() {
             self.history.remove(0);
         }
     }

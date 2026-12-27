@@ -283,7 +283,7 @@ export default function App() {
   };
   const playTracks = (tracks: Track[]) => { if (tracks.length) void command({ type: 'play_tracks', trackIds: tracks.map(track => track.id) }); };
   const appendTracks = (tracks: Track[]) => { if (tracks.length) void command({ type: 'append_tracks', trackIds: tracks.map(track => track.id) }); };
-  const playFromIndex = (index: number) => playTracks(displayedTracks.slice(index));
+  const playFromIndex = (index: number) => { void command({ type: 'play_tracks', trackIds: displayedTracks.map(track => track.id), startIndex: index }); };
   const closeNowPlaying = () => {
     setNowPlaying(false);
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.playerbar-expand')?.focus());

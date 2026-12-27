@@ -18,6 +18,8 @@
 
 ### Changed
 
+- Playing a song from a list puts the whole list into the queue and starts at
+  that song, so the songs before it can be reached too.
 - The menu for repeating is narrower and marks the chosen entry by its colour
   alone.
 

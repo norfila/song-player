@@ -725,7 +725,13 @@ fn desktop_preferences_persist_and_panel_widths_are_bounded() {
 fn the_sidebar_can_stay_as_narrow_as_its_icons() {
     let store = MemoryStore::default();
     let (mut service, _) = create(store.clone());
-    for (asked, kept) in [(64., 64.), (10., 64.), (111., 64.), (112., 160.), (220., 220.)] {
+    for (asked, kept) in [
+        (64., 64.),
+        (10., 64.),
+        (111., 64.),
+        (112., 160.),
+        (220., 220.),
+    ] {
         service
             .dispatch(PlayerCommand::SetPanelWidths {
                 sidebar: asked,

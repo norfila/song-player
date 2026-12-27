@@ -152,6 +152,26 @@ fn track(id: &str) -> Track {
 }
 
 #[test]
+fn a_track_clicked_in_a_list_plays_first_and_the_ones_before_it_stay_reachable() {
+    let (mut service, _) = create(Memory::default());
+    service.state.tracks = ["a", "b", "c", "d"].map(track).to_vec();
+    let playing =
+        |service: &PlayerService| service.active().current_entry().unwrap().track.id.clone();
+    let list = |gone: &str| vec!["a".into(), gone.into(), "c".into(), "d".into()];
+    for list in [list("b"), list("no longer there")] {
+        let play = PlayerCommand::PlayTracks {
+            track_ids: list,
+            order_mode: None,
+            start_index: Some(2),
+        };
+        service.dispatch(play).unwrap();
+        assert_eq!(playing(&service), "c");
+    }
+    service.dispatch(PlayerCommand::Previous).unwrap();
+    assert_eq!(playing(&service), "a");
+}
+
+#[test]
 fn the_state_is_saved_only_when_it_has_changed() {
     let memory = Memory::default();
     let (mut service, engine) = create(memory.clone());
@@ -168,6 +188,7 @@ fn the_state_is_saved_only_when_it_has_changed() {
         .dispatch(PlayerCommand::PlayTracks {
             track_ids: vec!["a".into()],
             order_mode: None,
+            start_index: None,
         })
         .unwrap();
     let properties = |time: &str| {
@@ -421,6 +442,7 @@ fn a_song_is_loaded_with_its_own_loudness_and_not_with_that_of_the_one_before() 
             .dispatch(PlayerCommand::PlayTracks {
                 track_ids: vec![id.into()],
                 order_mode: None,
+                start_index: None,
             })
             .unwrap();
         let filters = &engine.lock().unwrap().loaded_with;
@@ -459,6 +481,7 @@ fn queue_timer_ends_even_with_repeat_all_and_track_timer_bypasses_repeat_one() {
         .dispatch(PlayerCommand::PlayTracks {
             track_ids: vec!["a".into(), "b".into()],
             order_mode: None,
+            start_index: None,
         })
         .unwrap();
     service.tick();

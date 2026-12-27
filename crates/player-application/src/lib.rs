@@ -3,7 +3,7 @@ use player_domain::{
     ListeningEvent, PlayOrder, QueueEntry, RepeatMode, Session, SessionSnapshot, Track,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
@@ -512,6 +512,8 @@ pub enum PlayerCommand {
     PlayTracks {
         track_ids: Vec<String>,
         order_mode: Option<PlayOrder>,
+        /// Where in the list it starts; without it, wherever the order begins.
+        start_index: Option<usize>,
     },
     AppendTracks {
         track_ids: Vec<String>,
@@ -894,8 +896,14 @@ impl PlayerService {
             .ok_or_else(|| AppError::new("engine_unavailable", "libmpv could not be loaded"))
     }
     fn tracks(&self, ids: &[String]) -> Vec<Track> {
+        let known: HashMap<&str, &Track> = self
+            .state
+            .tracks
+            .iter()
+            .map(|track| (track.id.as_str(), track))
+            .collect();
         ids.iter()
-            .filter_map(|id| self.state.tracks.iter().find(|t| &t.id == id).cloned())
+            .filter_map(|id| known.get(id.as_str()).map(|track| (*track).clone()))
             .collect()
     }
     fn warning(&mut self, text: String) {
@@ -1338,6 +1346,7 @@ impl PlayerService {
             PlayerCommand::PlayTracks {
                 track_ids,
                 order_mode,
+                start_index,
             } => {
                 self.engine()?;
                 let tracks = self.tracks(&track_ids);
@@ -1347,8 +1356,15 @@ impl PlayerService {
                 if let Some(mode) = order_mode {
                     self.active_mut().set_order(mode);
                 }
-                self.active_mut().replace(tracks);
-                self.active_mut().next(true);
+                if let Some(start) = start_index {
+                    // Tracks that are gone from the library are not in the list.
+                    let before = &track_ids[..start.min(track_ids.len())];
+                    let start = self.tracks(before).len().min(tracks.len() - 1);
+                    self.active_mut().replace_from(tracks, start);
+                } else {
+                    self.active_mut().replace(tracks);
+                    self.active_mut().next(true);
+                }
                 self.start_current()?;
             }
             PlayerCommand::AppendTracks { track_ids } => {

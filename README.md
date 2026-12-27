@@ -1,6 +1,6 @@
 # Song Player
 
-Local audio player for Windows, macOS and Linux, version **0.5.1**. Tauri 2 and
+Local audio player for Windows, macOS and Linux, version **0.6.0**. Tauri 2 and
 React provide the interface; Rust manages playback, library, playlists and
 queues. Native audio output is handled by libmpv. Audio files stay where they
 are stored.
@@ -59,7 +59,7 @@ The files are not signed, so Windows may warn before the first start: choose
 Windows 11 includes; if it is missing, the installer downloads it. For the
 portable version, get it from Microsoft.
 
-**macOS** (14.4 or newer, Apple silicon and Intel), after version 0.5.1:
+**macOS** (14.4 or newer, Apple silicon and Intel):
 
 1. Open `song-player-<version>-macos-universal.dmg` and drag Song Player into
    the Applications folder.
@@ -71,14 +71,14 @@ portable version, get it from Microsoft.
 It was tried on macOS 27 with Apple silicon, but not on an Intel Mac or an older
 macOS.
 
-**Linux** (Ubuntu 24.04, Debian 13 or newer), after version 0.5.1:
+**Linux** (Ubuntu 24.04, Debian 13 or newer):
 
 - `-linux-x64.deb` is for most computers, `-linux-arm64.deb` for those with an
   ARM processor.
 - Install it from the folder it is in, for example:
   `sudo apt install ./song-player-<version>-linux-x64.deb`
 
-It has not been tried by hand on Linux yet.
+It was tried on Ubuntu 24.04 with an ARM processor, in a virtual machine.
 
 ## Build from source
 

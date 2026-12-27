@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { AppSnapshot, Playback, PlayerCommand, SeekbarStyle } from '../../lib/backend/types';
@@ -9,26 +9,68 @@ import { RepeatControl, ShuffleControl } from './PlaybackModes';
 import { WaveformSeek } from './WaveformSeek';
 
 type Command = (value: PlayerCommand) => Promise<void>;
+const SEEK_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
 
 export function SeekControl({ playback, hasTrack, onCommand, variant = 'line' }: { playback: Playback; hasTrack: boolean; onCommand: Command; variant?: SeekbarStyle }) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState<number | null>(null);
-  useEffect(() => setPreview(null), [playback.trackId]);
+  // What the mouse does with the slider: `dropped` is a drag that the next song ended, it counts for nothing until the button is up.
+  const press = useRef<'none' | 'held' | 'dropped'>('none');
+  const keyHeld = useRef(false);
+  const release = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setPreview(null);
+    if (press.current === 'held') press.current = 'dropped';
+  }, [playback.trackId]);
+  useEffect(() => () => release.current?.abort(), []);
   const [waveformFailed, setWaveformFailed] = useState<string | null>(null);
   const duration = Math.max(0, playback.duration);
   const position = Math.min(preview ?? playback.position, Math.max(1, duration));
-  const commit = (value: number) => { void onCommand({ type: 'seek', position: value }); setPreview(null); };
+  // The new place stays visible until the player has taken it over.
+  const commit = async (value: number) => {
+    setPreview(value);
+    try { await onCommand({ type: 'seek', position: value }); }
+    finally { setPreview(current => current === value && press.current === 'none' ? null : current); }
+  };
+  /** The slider follows the mouse by itself. `setPointerCapture` would take the mouse away from it: in the web views of macOS and
+   * Linux it then neither follows nor notices the end. So the window is asked when the button goes up, wherever that is. */
+  const hold = (event: ReactPointerEvent<HTMLInputElement>) => {
+    if (event.button !== 0) return;
+    const slider = event.currentTarget;
+    release.current?.abort();
+    const listeners = release.current = new AbortController();
+    const end = (cancelled: boolean) => {
+      listeners.abort();
+      const held = press.current === 'held';
+      press.current = 'none';
+      if (held && !cancelled) void commit(Number(slider.value));
+      else setPreview(null);
+    };
+    press.current = 'held';
+    const options = { capture: true, signal: listeners.signal };
+    window.addEventListener('pointerup', () => end(false), options);
+    window.addEventListener('pointercancel', () => end(true), options);
+    // The button went up where the window could not see it.
+    window.addEventListener('pointermove', move => { if (!(move.buttons & 1)) end(false); }, options);
+  };
   const waveform = variant === 'waveform' && hasTrack && waveformFailed !== playback.trackId;
   const slider = <input type="range" min={0} max={Math.max(1, duration)} step={0.1} value={position}
       aria-label={t('player.seek')} aria-valuetext={`${time(position)} / ${time(duration)}`}
       disabled={!hasTrack || !duration}
       style={{ '--range-progress': `${Math.min(100, position / Math.max(1, duration) * 100)}%` } as CSSProperties}
-      onChange={event => setPreview(Number(event.target.value))}
-      onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
-      onPointerUp={event => commit(Number(event.currentTarget.value))}
-      onPointerCancel={() => setPreview(null)} onBlur={() => setPreview(null)}
+      onChange={event => {
+        const value = Number(event.target.value);
+        if (press.current === 'held' || keyHeld.current) setPreview(value);
+        // Neither mouse nor key, for example a screen reader: nothing follows that would send it later, and the bar would stay there.
+        else if (press.current === 'none') void commit(value);
+      }}
+      onPointerDown={hold}
+      onBlur={() => { keyHeld.current = false; if (press.current === 'none') setPreview(null); }}
+      onKeyDown={event => { if (SEEK_KEYS.includes(event.key)) keyHeld.current = true; }}
       onKeyUp={event => {
-        if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) commit(Number(event.currentTarget.value));
+        if (!SEEK_KEYS.includes(event.key)) return;
+        keyHeld.current = false;
+        void commit(Number(event.currentTarget.value));
       }} />;
   return <div className={`seek-row${waveform ? ' has-waveform' : ''}`}>
     <span>{time(position)}</span>

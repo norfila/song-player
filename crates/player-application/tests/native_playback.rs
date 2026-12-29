@@ -31,6 +31,16 @@ impl AudioPort for NativeAudio {
     fn get_property(&mut self, name: &str) -> Option<String> {
         self.0.lock().unwrap().get_property(name)
     }
+    fn set_song_loudness(&mut self, loudness: player_application::SongLoudness) {
+        self.0
+            .lock()
+            .unwrap()
+            .set_song_loudness(player_infrastructure::SongLoudness {
+                label: loudness.label,
+                filters: loudness.filters,
+                others: loudness.others,
+            });
+    }
     fn poll_event(&mut self) -> Option<AudioEvent> {
         self.0
             .lock()
@@ -955,4 +965,157 @@ fn native_sound_has_the_length_pitch_and_loudness_the_settings_ask_for() {
         // The band in the middle reaches 0.13 dB as far as the other two tones.
         [-7.63, -19.5, -7.63],
     );
+}
+
+#[test]
+#[ignore = "requires the native libmpv runtime; writes the sound into a file"]
+fn a_song_that_begins_by_itself_has_its_own_loudness_from_the_first_moment() {
+    use player_application::{GainGrouping, LoudnessValue};
+    const LEVEL: i16 = 8_000;
+    let files = TestAudioFiles::new();
+    let output = files.directory.join("heard.wav");
+    // A level that stays the same shows where the loudness changes.
+    for path in &files.paths {
+        write_samples(path, &[LEVEL; 88_200]);
+    }
+    let mut native = MpvEngine::new(&[]).expect("Install the project libmpv runtime");
+    for (name, value) in [
+        ("ao", "pcm"),
+        ("ao-pcm-file", &*output.to_string_lossy()),
+        ("audio-format", "s16"),
+    ] {
+        native.set_property(name, value).unwrap();
+    }
+    let engine = Arc::new(Mutex::new(native));
+    let mut service = PlayerService::new(
+        Box::new(MemoryStore::default()),
+        Ok(Box::new(NativeAudio(engine.clone()))),
+    )
+    .unwrap();
+    let mut dispatch = |command| service.dispatch(command).unwrap();
+    dispatch(PlayerCommand::SetVolume { volume: 100. });
+    dispatch(PlayerCommand::SetReplayGain { enabled: true });
+    // Loud, quiet, without a value, quiet: each step has to be heard at once.
+    let [first, second] = <[Track; 2]>::try_from(files.tracks()).unwrap();
+    let plain = Track {
+        id: "native-3".into(),
+        path: files
+            .directory
+            .join("Dritter.wav")
+            .to_string_lossy()
+            .into_owned(),
+        ..first.clone()
+    };
+    std::fs::copy(&first.path, &plain.path).unwrap();
+    let queue = vec![first.clone(), second.clone(), plain.clone(), second.clone()];
+    service
+        .ingest(queue.clone(), vec![], "library", vec![])
+        .unwrap();
+    let values = [(&first, -3.), (&second, -15.)]
+        .map(|(track, gain)| LoudnessValue {
+            track_id: track.id.clone(),
+            gain,
+            peak: 0.3,
+            grouping: GainGrouping::Track,
+            group_key: None,
+        })
+        .to_vec();
+    service
+        .dispatch(PlayerCommand::SetLoudnessValues { values })
+        .unwrap();
+    service.ingest(queue, vec![], "play", vec![]).unwrap();
+    // Nobody looks at the player meanwhile, so only mpv itself can be in time.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while engine
+        .lock()
+        .unwrap()
+        .get_property("idle-active")
+        .as_deref()
+        != Some("yes")
+    {
+        assert!(Instant::now() < deadline, "The songs did not end");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    drop((service, engine));
+
+    let wav = std::fs::read(&output).unwrap();
+    let _ = std::fs::remove_file(&output);
+    let _ = std::fs::remove_file(&plain.path);
+    let start = wav.windows(4).position(|name| name == b"data").unwrap() + 8;
+    let sound: Vec<f64> = wav[start..]
+        .chunks_exact(2)
+        .map(|sample| f64::from(i16::from_le_bytes([sample[0], sample[1]])))
+        .collect();
+    assert_eq!(sound.len(), 4 * 88_200, "No gap and nothing lost");
+    for (song, gain) in sound.chunks(88_200).zip([-3., -15., 0., -15.]) {
+        let wanted = f64::from(LEVEL) * 10_f64.powf(gain / 20.);
+        let wrong = song
+            .iter()
+            .filter(|sample| (*sample - wanted).abs() > 3.)
+            .count();
+        assert_eq!(wrong, 0, "{wrong} samples do not have {gain} dB");
+    }
+}
+
+#[test]
+#[ignore = "requires the native libmpv runtime; uses null audio output"]
+fn native_sound_that_is_over_before_the_first_look_does_not_stay_on_playing() {
+    let files = TestAudioFiles::new();
+    // A twentieth of a second.
+    write_samples(&files.paths[0], &[0; 2_205]);
+    let mut native = MpvEngine::new(&[]).expect("Install the project libmpv runtime");
+    native.set_property("ao", "null").unwrap();
+    let engine = Arc::new(Mutex::new(native));
+    let mut service = PlayerService::new(
+        Box::new(MemoryStore::default()),
+        Ok(Box::new(NativeAudio(engine.clone()))),
+    )
+    .unwrap();
+    let track = files.tracks().remove(0);
+    service.ingest(vec![track], vec![], "play", vec![]).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while engine
+        .lock()
+        .unwrap()
+        .get_property("idle-active")
+        .as_deref()
+        != Some("yes")
+    {
+        assert!(Instant::now() < deadline, "The sound did not end");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    wait_until(&mut service, "the end of the sound", |service| {
+        service.playback().status == "stopped"
+    });
+}
+
+#[test]
+#[ignore = "requires the native libmpv runtime; uses null audio output"]
+fn native_song_after_a_very_short_sound_is_shown_and_ends() {
+    let files = TestAudioFiles::new();
+    write_samples(&files.paths[0], &[0; 2_205]);
+    let mut native = MpvEngine::new(&[]).expect("Install the project libmpv runtime");
+    native.set_property("ao", "null").unwrap();
+    let engine = Arc::new(Mutex::new(native));
+    let mut service = PlayerService::new(
+        Box::new(MemoryStore::default()),
+        Ok(Box::new(NativeAudio(engine.clone()))),
+    )
+    .unwrap();
+    service
+        .ingest(files.tracks(), vec![], "play", vec![])
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let position = || engine.lock().unwrap().get_property("playlist-pos");
+    while position().as_deref() != Some("1") {
+        assert!(Instant::now() < deadline, "The second song did not begin");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    wait_until(&mut service, "the second song", |service| {
+        let playback = service.playback();
+        playback.status == "playing" && playback.track_id.as_deref() == Some("native-2")
+    });
+    wait_until(&mut service, "its end", |service| {
+        service.playback().status == "stopped"
+    });
 }

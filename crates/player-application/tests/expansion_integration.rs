@@ -648,3 +648,62 @@ fn group_cache_is_invalidated_when_group_membership_changes_but_track_gain_is_ke
         GainGrouping::Track
     );
 }
+
+/// Knows the position beside everything else, as the database of the app does.
+#[derive(Default, Clone)]
+struct WithPosition(Memory, Arc<Mutex<Option<(String, f64)>>>);
+impl StateStore for WithPosition {
+    fn load(&mut self) -> AppResult<Option<String>> {
+        self.0.load()
+    }
+    fn save(&mut self, json: &str) -> AppResult<()> {
+        *self.1.lock().unwrap() = None;
+        self.0.save(json)
+    }
+    fn save_position(&mut self, session_id: &str, position: f64) -> AppResult<bool> {
+        *self.1.lock().unwrap() = Some((session_id.into(), position));
+        Ok(true)
+    }
+    fn load_position(&mut self) -> AppResult<Option<(String, f64)>> {
+        Ok(self.1.lock().unwrap().clone())
+    }
+}
+
+#[test]
+fn while_a_song_plays_only_its_position_is_saved() {
+    let store = WithPosition::default();
+    let engine = Arc::new(Mutex::new(Engine::default()));
+    let mut service =
+        PlayerService::new(Box::new(store.clone()), Ok(Box::new(Audio(engine.clone())))).unwrap();
+    load(&mut service);
+    service.persist().unwrap();
+    let saves = || store.0 .0.lock().unwrap().saves;
+    let before = saves();
+    for time in ["9.5", "10.5", "99.5", "100.25"] {
+        let time = ("time-pos".into(), time.into());
+        engine.lock().unwrap().properties.extend([time]);
+        service.tick();
+        service.persist().unwrap();
+    }
+    assert_eq!(saves(), before, "the library is not written again");
+    let session = service.state.active_session_id.clone();
+    assert_eq!(*store.1.lock().unwrap(), Some((session, 100.25)));
+
+    // The app ends here and starts again.
+    let restarted = PlayerService::new(Box::new(store.clone()), Err("no engine".into())).unwrap();
+    assert_eq!(restarted.playback().position, 100.25);
+
+    // Something else has changed, so everything is saved, with the position in it.
+    command(
+        &mut service,
+        serde_json::json!({ "type": "set_favorite", "trackIds": ["a"], "favorite": true }),
+    );
+    assert_eq!(saves(), before + 1);
+    let restarted = PlayerService::new(Box::new(store.clone()), Err("no engine".into())).unwrap();
+    assert_eq!(restarted.playback().position, 100.25);
+
+    // A position of a queue that is gone changes nothing.
+    *store.1.lock().unwrap() = Some(("another".into(), 5.));
+    let restarted = PlayerService::new(Box::new(store), Err("no engine".into())).unwrap();
+    assert_eq!(restarted.playback().position, 100.25);
+}

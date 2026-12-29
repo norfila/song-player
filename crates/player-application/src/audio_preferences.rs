@@ -1,7 +1,15 @@
-use crate::{AppResult, EqualizerSettings, GainGrouping, PlayerService, SleepMode};
+use crate::{AppResult, EqualizerSettings, GainGrouping, PlayerService, SleepMode, SongLoudness};
+use std::collections::HashMap;
 
 const EQUALIZER_LABEL: &str = "@songplayer-equalizer";
 const GAIN_LABEL: &str = "@songplayer-replaygain";
+
+/// The part of a loudness filter that mpv gives back as it is.
+fn gain_of(filter: &str) -> &str {
+    filter
+        .split_once('[')
+        .map_or(filter, |(_, gain)| gain.trim_end_matches(']'))
+}
 
 impl PlayerService {
     pub(crate) fn apply_equalizer(&mut self, value: &EqualizerSettings) -> AppResult<()> {
@@ -32,62 +40,84 @@ impl PlayerService {
         self.apply_gain_preferences(&self.state.settings.clone())
     }
     pub(crate) fn apply_gain_preferences(&mut self, settings: &crate::Settings) -> AppResult<()> {
-        let grouping = settings.gain_grouping;
-        let current = self.active().current_entry().map(|e| &e.track);
-        let analyzed = if settings.replay_gain {
-            current
-                .and_then(|track| {
-                    self.state.loudness_values.iter().find(|v| {
-                        v.track_id == track.id
-                            && v.grouping == grouping
-                            && (grouping == GainGrouping::Track
-                                || v.group_key.as_ref().is_some_and(|key| {
-                                    if cfg!(windows) && grouping == GainGrouping::Folder {
-                                        key.eq_ignore_ascii_case(&crate::loudness_group_key(
-                                            track, grouping,
-                                        ))
-                                    } else {
-                                        key == &crate::loudness_group_key(track, grouping)
-                                    }
-                                }))
-                    })
-                })
-                .cloned()
-        } else {
-            None
+        let filters = self.loudness_filters(settings);
+        let others = match settings.gain_grouping {
+            _ if !settings.replay_gain => "no",
+            GainGrouping::Track => "track",
+            GainGrouping::Album => "album",
+            GainGrouping::Folder => "no",
         };
-        let native = if !settings.replay_gain || analyzed.is_some() {
-            "no"
-        } else {
-            match grouping {
-                GainGrouping::Track => "track",
-                GainGrouping::Album => "album",
-                GainGrouping::Folder => "no",
-            }
-        };
+        let filter = self
+            .active()
+            .current_entry()
+            .and_then(|entry| filters.get(&entry.track.path).cloned());
         let Some(engine) = self.audio.as_mut() else {
             return Ok(());
         };
-        engine.set_property("replaygain", native)?;
-        if let Some(value) = analyzed {
+        engine.set_song_loudness(SongLoudness {
+            label: GAIN_LABEL.into(),
+            filters,
+            others: others.into(),
+        });
+        engine.set_property("replaygain", if filter.is_some() { "no" } else { others })?;
+        let present = engine.get_property("af").unwrap_or_default();
+        // What mpv has for the label, up to the next filter with a name.
+        let present = present
+            .split_once(GAIN_LABEL)
+            .map(|(_, rest)| rest.split('@').next().unwrap_or_default());
+        match (filter, present) {
+            // Adding it again would build the filters anew in the middle of a song.
+            (Some(filter), Some(present)) if present.contains(gain_of(&filter)) => Ok(()),
+            (Some(filter), _) => engine.command(&["af", "add", &filter]),
+            (None, Some(_)) => engine.command(&["af", "remove", GAIN_LABEL]),
+            (None, None) => Ok(()),
+        }
+    }
+    /// The filter for every song the app has calculated a value for, by its path.
+    fn loudness_filters(&self, settings: &crate::Settings) -> HashMap<String, String> {
+        if !settings.replay_gain {
+            return HashMap::new();
+        }
+        let grouping = settings.gain_grouping;
+        let tracks: HashMap<&str, &player_domain::Track> = self
+            .state
+            .tracks
+            .iter()
+            .chain(self.active().current_entry().map(|entry| &entry.track))
+            .map(|track| (track.id.as_str(), track))
+            .collect();
+        let mut filters = HashMap::new();
+        for value in &self.state.loudness_values {
+            let Some(track) = tracks
+                .get(value.track_id.as_str())
+                .filter(|_| value.grouping == grouping)
+            else {
+                continue;
+            };
+            let belongs = grouping == GainGrouping::Track
+                || value.group_key.as_ref().is_some_and(|key| {
+                    let own = crate::loudness_group_key(track, grouping);
+                    if cfg!(windows) && grouping == GainGrouping::Folder {
+                        key.eq_ignore_ascii_case(&own)
+                    } else {
+                        *key == own
+                    }
+                });
+            if !belongs {
+                continue;
+            }
             // Clamp gain against the measured peak to avoid analysis-induced clipping.
             let gain = if value.peak > 0. {
                 value.gain.min(-20. * value.peak.log10())
             } else {
                 value.gain
             };
-            engine.command(&[
-                "af",
-                "add",
-                &format!("{GAIN_LABEL}:lavfi=[volume={gain:.4}dB]"),
-            ])?;
-        } else if engine
-            .get_property("af")
-            .is_some_and(|s| s.contains("songplayer-replaygain"))
-        {
-            engine.command(&["af", "remove", GAIN_LABEL])?;
+            // The first value of a song counts.
+            filters
+                .entry(track.path.clone())
+                .or_insert_with(|| format!("{GAIN_LABEL}:lavfi=[volume={gain:.4}dB]"));
         }
-        Ok(())
+        filters
     }
     pub(crate) fn apply_sleep_loop(&mut self) -> AppResult<()> {
         let one = self.active().repeat == player_domain::RepeatMode::One

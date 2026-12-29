@@ -4,9 +4,12 @@ use crate::InfraError;
 use libloading::Library;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     ffi::{c_char, c_int, c_void, CStr, CString},
     path::{Path, PathBuf},
     ptr,
+    sync::{Arc, Mutex, PoisonError},
+    thread::JoinHandle,
 };
 
 const MPV_FORMAT_NODE: c_int = 6;
@@ -15,8 +18,10 @@ const MPV_FORMAT_NODE_MAP: c_int = 8;
 const MPV_FORMAT_STRING: c_int = 1;
 const MPV_ERROR_OPTION_NOT_FOUND: c_int = -5;
 const MPV_EVENT_NONE: c_int = 0;
+const MPV_EVENT_SHUTDOWN: c_int = 1;
 const MPV_EVENT_END_FILE: c_int = 7;
 const MPV_EVENT_FILE_LOADED: c_int = 8;
+const MPV_EVENT_HOOK: c_int = 25;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,9 +32,8 @@ pub struct AudioDevice {
 
 #[derive(Debug, Clone)]
 pub enum EngineEvent {
-    TrackChanged {
-        index: usize,
-    },
+    /// `index` is missing if a very short song is already over again.
+    TrackChanged { index: Option<usize> },
     /// Every file produces an END_FILE, even before another playlist entry.
     /// With an error, `index` is the entry's place in the playlist.
     Ended {
@@ -54,6 +58,23 @@ struct MpvEventEndFile {
     playlist_entry_id: i64,
     playlist_insert_id: i64,
     playlist_insert_num_entries: c_int,
+}
+
+#[repr(C)]
+struct MpvEventHook {
+    name: *const c_char,
+    id: u64,
+}
+
+/// The loudness of the songs, so that each one begins with its own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SongLoudness {
+    /// The name of the filter that is added, with the @ in front.
+    pub label: String,
+    /// By the path a song is loaded with: the filter with its loudness.
+    pub filters: HashMap<String, String>,
+    /// What `replaygain` is set to for all other songs.
+    pub others: String,
 }
 
 #[repr(C)]
@@ -90,6 +111,9 @@ type WaitEvent = unsafe extern "C" fn(*mut c_void, f64) -> *const MpvEvent;
 type ErrorString = unsafe extern "C" fn(c_int) -> *const c_char;
 type Free = unsafe extern "C" fn(*mut c_void);
 type FreeNode = unsafe extern "C" fn(*mut MpvNode);
+type CreateClient = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void;
+type HookAdd = unsafe extern "C" fn(*mut c_void, u64, *const c_char, c_int) -> c_int;
+type HookContinue = unsafe extern "C" fn(*mut c_void, u64) -> c_int;
 type ApiVersion = unsafe extern "C" fn() -> std::ffi::c_ulong;
 
 struct Api {
@@ -106,6 +130,10 @@ struct Api {
     free: Free,
     free_node_contents: FreeNode,
     client_api_version: ApiVersion,
+    create_client: CreateClient,
+    destroy_client: Destroy,
+    hook_add: HookAdd,
+    hook_continue: HookContinue,
     // Function pointers remain valid until the handle has been destroyed.
     #[cfg(windows)]
     _library: Library,
@@ -142,6 +170,10 @@ impl Api {
             free: symbol!("mpv_free", Free),
             free_node_contents: symbol!("mpv_free_node_contents", FreeNode),
             client_api_version: symbol!("mpv_client_api_version", ApiVersion),
+            create_client: symbol!("mpv_create_client", CreateClient),
+            destroy_client: symbol!("mpv_destroy", Destroy),
+            hook_add: symbol!("mpv_hook_add", HookAdd),
+            hook_continue: symbol!("mpv_hook_continue", HookContinue),
             #[cfg(windows)]
             _library: library,
         })
@@ -159,6 +191,8 @@ pub struct MpvEngine {
     api: Api,
     /// Where the last broken entry was. The next one is mostly right behind it.
     last_failed: usize,
+    loudness: Arc<Mutex<SongLoudness>>,
+    loudness_thread: Option<JoinHandle<()>>,
 }
 
 // SAFETY: libmpv client API permits calls from arbitrary threads. The client
@@ -215,10 +249,12 @@ impl MpvEngine {
                 "mpv_create returned null",
             ));
         }
-        let engine = Self {
+        let mut engine = Self {
             handle,
             api,
             last_failed: 0,
+            loudness: Arc::default(),
+            loudness_thread: None,
         };
         for (option, value) in [
             ("config", "no"),
@@ -254,7 +290,44 @@ impl MpvEngine {
         if status < 0 {
             return Err(engine.api.error(status));
         }
+        engine.loudness_thread = engine.spawn_loudness_thread();
         Ok(engine)
+    }
+
+    /// mpv goes on to the next song by itself and prepares its sound at once. It
+    /// asks this thread before, so that no song begins with the loudness of the
+    /// one before. Without the thread the app sets the loudness a moment later.
+    fn spawn_loudness_thread(&self) -> Option<JoinHandle<()>> {
+        // SAFETY: The handle is initialized; the name is zero-terminated.
+        let client = unsafe { (self.api.create_client)(self.handle, c"song-loudness".as_ptr()) };
+        if client.is_null() {
+            return None;
+        }
+        let listener = LoudnessListener {
+            client,
+            loudness: self.loudness.clone(),
+            set_property_string: self.api.set_property_string,
+            get_property_string: self.api.get_property_string,
+            command: self.api.command,
+            wait_event: self.api.wait_event,
+            free: self.api.free,
+            destroy_client: self.api.destroy_client,
+            hook_continue: self.api.hook_continue,
+        };
+        // SAFETY: Same as above; the client belongs to the listener from now on,
+        // which gives it back when it is dropped.
+        if unsafe { (self.api.hook_add)(client, 0, c"on_load".as_ptr(), 0) } < 0 {
+            return None;
+        }
+        std::thread::Builder::new()
+            .name("song-loudness".into())
+            .spawn(move || listener.run())
+            .ok()
+    }
+
+    /// Applies to every song that is loaded from now on, not to the present one.
+    pub fn set_song_loudness(&mut self, loudness: SongLoudness) {
+        *self.loudness.lock().unwrap_or_else(PoisonError::into_inner) = loudness;
     }
 
     pub fn command(&mut self, args: &[&str]) -> Result<(), InfraError> {
@@ -323,12 +396,12 @@ impl MpvEngine {
             match event.event_id {
                 MPV_EVENT_NONE => return None,
                 MPV_EVENT_FILE_LOADED => {
-                    if let Some(index) = self
+                    // A sound shorter than the time between two looks is over by
+                    // now, and mpv is nowhere in the playlist any more.
+                    let index = self
                         .property_string("playlist-pos")
-                        .and_then(|value| value.parse::<usize>().ok())
-                    {
-                        return Some(EngineEvent::TrackChanged { index });
-                    }
+                        .and_then(|value| value.parse::<usize>().ok());
+                    return Some(EngineEvent::TrackChanged { index });
                 }
                 MPV_EVENT_END_FILE if !event.data.is_null() => {
                     let end = unsafe { &*event.data.cast::<MpvEventEndFile>() };
@@ -488,6 +561,103 @@ impl Drop for MpvEngine {
         // SAFETY: This is the sole owner of the handle; api/library are alive.
         unsafe { (self.api.destroy)(self.handle) };
         self.handle = ptr::null_mut();
+        // The thread has given its client back by now. On Windows the library is
+        // unloaded next, so its code must not run any more.
+        if let Some(thread) = self.loudness_thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Its own client of the same player, because only one thread may wait for the
+/// messages of a client.
+struct LoudnessListener {
+    client: *mut c_void,
+    loudness: Arc<Mutex<SongLoudness>>,
+    set_property_string: SetString,
+    get_property_string: GetString,
+    command: Command,
+    wait_event: WaitEvent,
+    free: Free,
+    destroy_client: Destroy,
+    hook_continue: HookContinue,
+}
+
+// SAFETY: The client is used by the thread that owns the listener and by no other.
+unsafe impl Send for LoudnessListener {}
+
+impl LoudnessListener {
+    fn run(self) {
+        loop {
+            // SAFETY: The event is valid until the next call, and its data is copied
+            // before. A negative time waits until there is something.
+            let event = unsafe { &*(self.wait_event)(self.client, -1.0) };
+            match event.event_id {
+                MPV_EVENT_SHUTDOWN => return,
+                MPV_EVENT_HOOK if !event.data.is_null() => {
+                    let id = unsafe { &*event.data.cast::<MpvEventHook>() }.id;
+                    // If it fails, the app sets the loudness when it sees the song.
+                    let _ = self.prepare_song();
+                    // SAFETY: Answered once. mpv does not load the song before.
+                    unsafe { (self.hook_continue)(self.client, id) };
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn prepare_song(&self) -> Option<()> {
+        let path = self.get("path")?;
+        let (label, filter, replaygain) = {
+            let loudness = self.loudness.lock().unwrap_or_else(PoisonError::into_inner);
+            if loudness.label.is_empty() {
+                return None;
+            }
+            let filter = loudness.filters.get(&path).cloned();
+            let replaygain = if filter.is_some() {
+                "no"
+            } else {
+                &loudness.others
+            };
+            (loudness.label.clone(), filter, cstring(replaygain).ok()?)
+        };
+        // SAFETY: Both strings live across the call.
+        unsafe {
+            (self.set_property_string)(self.client, c"replaygain".as_ptr(), replaygain.as_ptr())
+        };
+        match filter {
+            Some(filter) => self.filters("add", &filter),
+            None if self.get("af")?.contains(&label) => self.filters("remove", &label),
+            None => Some(()),
+        }
+    }
+
+    fn filters(&self, action: &str, value: &str) -> Option<()> {
+        let (action, value) = (cstring(action).ok()?, cstring(value).ok()?);
+        let args = [c"af".as_ptr(), action.as_ptr(), value.as_ptr(), ptr::null()];
+        // SAFETY: The arguments live across the call and end with a null pointer.
+        (unsafe { (self.command)(self.client, args.as_ptr()) } >= 0).then_some(())
+    }
+
+    fn get(&self, name: &str) -> Option<String> {
+        let name = cstring(name).ok()?;
+        // SAFETY: The string is copied and then given back to libmpv.
+        unsafe {
+            let value = (self.get_property_string)(self.client, name.as_ptr());
+            if value.is_null() {
+                return None;
+            }
+            let owned = CStr::from_ptr(value).to_string_lossy().into_owned();
+            (self.free)(value.cast());
+            Some(owned)
+        }
+    }
+}
+
+impl Drop for LoudnessListener {
+    fn drop(&mut self) {
+        // SAFETY: The listener owns its client and nothing uses it afterwards.
+        unsafe { (self.destroy_client)(self.client) };
     }
 }
 
@@ -757,7 +927,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(5);
         let mut loaded = false;
         while Instant::now() < deadline {
-            if let Some(EngineEvent::TrackChanged { index: 0 }) = engine.poll_event() {
+            if let Some(EngineEvent::TrackChanged { index: Some(0) }) = engine.poll_event() {
                 loaded = true;
                 break;
             }
@@ -779,7 +949,7 @@ mod tests {
         while Instant::now() < deadline {
             if let Some(event) = engine.poll_event() {
                 match event {
-                    EngineEvent::TrackChanged { index: 1 } => {
+                    EngineEvent::TrackChanged { index: Some(1) } => {
                         second = true;
                         break;
                     }
@@ -823,7 +993,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(5);
         let mut recovered = false;
         while Instant::now() < deadline {
-            if let Some(EngineEvent::TrackChanged { index: 0 }) = engine.poll_event() {
+            if let Some(EngineEvent::TrackChanged { index: Some(0) }) = engine.poll_event() {
                 recovered = true;
                 break;
             }

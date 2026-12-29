@@ -69,10 +69,22 @@ pub struct FailedSongs {
 /// Looking whether a file is there can take long on a drive in the network.
 const MISSING_CHECKS: usize = 20;
 
+/// For every song in `filters`, by its path, that filter is added; all others get
+/// `replaygain` set to `others` and the filter named `label` removed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SongLoudness {
+    pub label: String,
+    pub filters: HashMap<String, String>,
+    pub others: String,
+}
+
 pub trait AudioPort: Send {
     fn command(&mut self, args: &[&str]) -> AppResult<()>;
     fn set_property(&mut self, name: &str, value: &str) -> AppResult<()>;
     fn get_property(&mut self, name: &str) -> Option<String>;
+    /// The loudness every song is to begin with. An engine that cannot do this
+    /// gets the loudness of a song when the app has seen that it plays.
+    fn set_song_loudness(&mut self, _loudness: SongLoudness) {}
     fn poll_event(&mut self) -> Option<AudioEvent>;
     fn version(&self) -> String;
     fn devices(&mut self) -> Vec<AudioDevice>;
@@ -80,6 +92,15 @@ pub trait AudioPort: Send {
 pub trait StateStore: Send {
     fn load(&mut self) -> AppResult<Option<String>>;
     fn save(&mut self, json: &str) -> AppResult<()>;
+    /// Saves only how far the session has played. False if the store cannot do
+    /// that; then everything is saved.
+    fn save_position(&mut self, _session_id: &str, _position: f64) -> AppResult<bool> {
+        Ok(false)
+    }
+    /// The last saved position, if it is newer than what `load` returns.
+    fn load_position(&mut self) -> AppResult<Option<(String, f64)>> {
+        Ok(None)
+    }
     fn record_listening(&mut self, _event: &ListeningEvent) -> AppResult<()> {
         Ok(())
     }
@@ -634,8 +655,10 @@ pub struct PlayerService {
     last_update: Option<Playback>,
     pub state: SavedState,
     store: Box<dyn StateStore>,
-    /// Tells whether the state differs from the one that was saved last.
+    /// Tells whether the state differs from the one that was saved last, apart
+    /// from the position in the song.
     saved: Option<u64>,
+    saved_position: f64,
     audio: Option<Box<dyn AudioPort>>,
     engine_info: EngineInfo,
     status: String,
@@ -684,6 +707,15 @@ impl PlayerService {
             .any(|s| s.id == state.active_session_id)
         {
             state.active_session_id = state.sessions[0].id.clone();
+        }
+        if let Some((session, position)) = store.load_position()? {
+            if let Some(session) = state
+                .sessions
+                .iter_mut()
+                .find(|s| s.id == session && s.current_entry().is_some())
+            {
+                session.position = position.max(0.);
+            }
         }
         if !state.settings.volume.is_finite() {
             state.settings.volume = 75.;
@@ -750,6 +782,7 @@ impl PlayerService {
             state,
             store,
             saved: None,
+            saved_position: 0.,
             audio,
             engine_info,
             status: "stopped".into(),
@@ -895,18 +928,31 @@ impl PlayerService {
     }
     pub fn persist(&mut self) -> AppResult<()> {
         self.flush_listening()?;
+        // The app comes here every few seconds. While a song plays, only the
+        // position changes, and a whole library is too much to write for that.
         let position = self.position;
+        self.active_mut().position = 0.;
+        let rest = serde_json::to_string(&self.state);
         self.active_mut().position = position;
+        let rest = rest.map_err(|e| AppError::new("storage_error", e))?;
+        let mut hasher = DefaultHasher::new();
+        rest.hash(&mut hasher);
+        let current = Some(hasher.finish());
+        if self.saved == current {
+            if self.saved_position == position {
+                return Ok(());
+            }
+            let session = self.state.active_session_id.clone();
+            if self.store.save_position(&session, position)? {
+                self.saved_position = position;
+                return Ok(());
+            }
+        }
         let json =
             serde_json::to_string(&self.state).map_err(|e| AppError::new("storage_error", e))?;
-        let mut hasher = DefaultHasher::new();
-        json.hash(&mut hasher);
-        let current = Some(hasher.finish());
-        // The app comes here every few seconds, also while it only waits.
-        if self.saved != current {
-            self.store.save(&json)?;
-            self.saved = current;
-        }
+        self.store.save(&json)?;
+        self.saved = current;
+        self.saved_position = position;
         Ok(())
     }
     fn engine(&mut self) -> AppResult<&mut Box<dyn AudioPort>> {

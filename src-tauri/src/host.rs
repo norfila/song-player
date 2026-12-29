@@ -40,6 +40,14 @@ impl AudioPort for NativeAudio {
     fn get_property(&mut self, name: &str) -> Option<String> {
         self.0.get_property(name)
     }
+    fn set_song_loudness(&mut self, loudness: player_application::SongLoudness) {
+        self.0
+            .set_song_loudness(player_infrastructure::SongLoudness {
+                label: loudness.label,
+                filters: loudness.filters,
+                others: loudness.others,
+            });
+    }
     fn poll_event(&mut self) -> Option<AudioEvent> {
         self.0.poll_event().map(|e| match e {
             EngineEvent::TrackChanged { .. } => AudioEvent::FileLoaded,
@@ -78,6 +86,17 @@ impl StateStore for SqliteState {
     fn save(&mut self, json: &str) -> AppResult<()> {
         self.0
             .save_json(json)
+            .map_err(|e| AppError::new("storage_error", e))
+    }
+    fn save_position(&mut self, session_id: &str, position: f64) -> AppResult<bool> {
+        self.0
+            .save_position(session_id, position)
+            .map(|_| true)
+            .map_err(|e| AppError::new("storage_error", e))
+    }
+    fn load_position(&mut self) -> AppResult<Option<(String, f64)>> {
+        self.0
+            .load_position()
             .map_err(|e| AppError::new("storage_error", e))
     }
     fn record_listening(&mut self, event: &player_domain::ListeningEvent) -> AppResult<()> {

@@ -57,6 +57,16 @@ impl Store {
                  COMMIT;",
             )?;
         }
+        // Beside the numbered schema: versions of the app that do not know this table
+        // still open the database and are not disturbed by it.
+        connection.execute_batch(
+            "CREATE TABLE IF NOT EXISTS playback_position (
+                 id INTEGER PRIMARY KEY CHECK (id = 1),
+                 session_id TEXT NOT NULL,
+                 position REAL NOT NULL,
+                 saved_at INTEGER NOT NULL
+             );",
+        )?;
         Ok(Self { connection })
     }
 
@@ -79,8 +89,36 @@ impl Store {
              ON CONFLICT(id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at",
             params![json],
         )?;
+        // The snapshot holds the position too, and from now on the newer one.
+        transaction.execute("DELETE FROM playback_position", [])?;
         transaction.commit()?;
         Ok(())
+    }
+
+    /// How far the song of a session has played, without writing the whole library.
+    pub fn save_position(&mut self, session_id: &str, position: f64) -> Result<(), InfraError> {
+        self.connection.execute(
+            "INSERT INTO playback_position(id, session_id, position, saved_at)
+             VALUES(1, ?1, ?2, unixepoch())
+             ON CONFLICT(id) DO UPDATE SET session_id=excluded.session_id,
+                 position=excluded.position, saved_at=excluded.saved_at",
+            params![session_id, position],
+        )?;
+        Ok(())
+    }
+
+    /// The session and its position, if they are newer than the snapshot. An older
+    /// version of the app saves the snapshot alone.
+    pub fn load_position(&self) -> Result<Option<(String, f64)>, InfraError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT session_id, position FROM playback_position
+                 WHERE saved_at >= (SELECT updated_at FROM app_state WHERE id=1)",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
     }
 
     pub fn record_listening(&mut self, event: &ListeningEvent) -> Result<(), InfraError> {
@@ -170,6 +208,47 @@ mod tests {
         drop(store);
         let store = Store::open(&path).unwrap();
         assert_eq!(store.load_json().unwrap().as_deref(), Some(state));
+    }
+
+    #[test]
+    fn a_position_is_saved_without_writing_the_library_again() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("state.sqlite3");
+        let written = || {
+            std::fs::metadata(directory.path().join("state.sqlite3-wal"))
+                .unwrap()
+                .len()
+        };
+        let mut store = Store::open(&path).unwrap();
+        let library = format!(r#"{{"tracks":"{}"}}"#, "song ".repeat(400_000));
+        store.save_json(&library).unwrap();
+        assert_eq!(store.load_position().unwrap(), None);
+        let before = written();
+        // Five minutes of a song, saved every ten seconds.
+        for round in 1..=30 {
+            store
+                .save_position("queue", f64::from(round) * 10.1)
+                .unwrap();
+        }
+        let grown = written() - before;
+        assert!(grown < 200_000, "{grown} bytes for 30 positions");
+        drop(store);
+        let mut store = Store::open(&path).unwrap();
+        assert_eq!(store.load_position().unwrap(), Some(("queue".into(), 303.)));
+        assert_eq!(store.load_json().unwrap(), Some(library));
+        // Version 0.6.0 saves its snapshot and leaves this table as it is.
+        store
+            .connection
+            .execute("UPDATE app_state SET updated_at=unixepoch()+5", [])
+            .unwrap();
+        assert_eq!(store.load_position().unwrap(), None);
+        store.save_json("{}").unwrap();
+        assert_eq!(store.load_position().unwrap(), None);
+        let version: i64 = store
+            .connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 2, "Version 0.6.0 opens nothing newer");
     }
 
     #[test]

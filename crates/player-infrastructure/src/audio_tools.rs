@@ -22,7 +22,7 @@ use std::{
 };
 
 pub const FFMPEG_WINDOWS_SHA256: &str =
-    "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07";
+    "08e9b6d38a6d530fe1c1fa96cb0e447ab5827dfae17ce252973682155cb397b2";
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone)]
@@ -178,7 +178,7 @@ impl AudioTools {
             InfraError::new(
                 "audio_tools_missing",
                 if cfg!(windows) {
-                    "FFmpeg runtime not found; run scripts/setup-ffmpeg.ps1"
+                    "FFmpeg runtime not found; run scripts/build-mpv-windows.py"
                 } else {
                     "FFmpeg was not found"
                 },

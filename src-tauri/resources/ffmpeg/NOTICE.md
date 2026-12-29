@@ -1,12 +1,8 @@
-FFmpeg 9.1 essentials (Windows x64), built by gyan.dev.
+FFmpeg for Windows (x64), built for Song Player by scripts/build-mpv-windows.py from
+the unchanged source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 
-Vendor linked by the FFmpeg project: https://ffmpeg.org/download.html
-Pinned archive: https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip
-Archive SHA256: b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd
-ffmpeg.exe SHA256: ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07
+It only handles sound and has no network code. Its license is the GNU General Public
+License, version 2 or later; see LICENSE. How it was built is in BUILD.txt.
 
-GPL version 3; see LICENSE. Build options and source revision are in BUILD.txt.
-Corresponding FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/74e4393595
-Vendor source/build materials: https://www.gyan.dev/ffmpeg/builds/
-
-Reinstall the exact verified runtime with scripts/setup-ffmpeg.ps1.
+The source, with the script that builds it, is offered beside every release:
+https://github.com/norfila/song-player/releases

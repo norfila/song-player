@@ -10,7 +10,7 @@ src-tauri/gen/
 artifacts/
 *.log
 
-# Native runtimes, fetched by scripts/setup-mpv.ps1 and scripts/setup-ffmpeg.ps1
+# Native runtimes, built by scripts/build-mpv-windows.py
 src-tauri/resources/mpv/*.dll
 src-tauri/resources/mpv/*.so*
 src-tauri/resources/mpv/*.dylib

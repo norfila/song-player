@@ -1,17 +1,51 @@
 {
   "platform": "windows-x86_64",
-  "provider": "shinchiro/mpv-winbuild-cmake",
-  "providerReference": "https://mpv.io/installation/",
-  "release": "20261111",
-  "releaseUrl": "https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261111",
-  "buildScriptsCommit": "bda10a2",
-  "mpvCommit": "bcde6b93cc",
-  "ffmpegCommit": "cd4e96eb3",
-  "archive": "mpv-dev-x86_64-20261111-git-bcde6b93cc.7z",
-  "archiveUrl": "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z",
-  "archiveSha256": "273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452",
+  "builtBy": "scripts/build-mpv-windows.py",
   "library": "libmpv-2.dll",
-  "librarySha256": "88504ee5560942a955405e99dfb5971368e4cf851321f36565bf2a667271db1b",
-  "libraryBytes": 121789952,
-  "license": "GPL-2.0-or-later; additional linked dependencies retain their own terms"
+  "librarySha256": "24dbbc97e30e8c07d26734a57a3f6b0749edb65a1e2d0ca7c5585186b3c0f6ea",
+  "license": "GPL-2.0-or-later as a whole, because of the FFmpeg inside",
+  "parts": [
+    {
+      "name": "FFmpeg",
+      "version": "9.1",
+      "license": "GPL-2.0-or-later",
+      "source": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
+      "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
+    },
+    {
+      "name": "mpv",
+      "version": "0.42.0",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz",
+      "sha256": "bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd"
+    },
+    {
+      "name": "libplacebo",
+      "version": "7.387.0",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/haasn/libplacebo/archive/refs/tags/v7.387.0.tar.gz",
+      "sha256": "f9e62d3774a9c4cfd198ec3abaa88294aaade2e31c04d5ab02bcf4abc98b1df5"
+    },
+    {
+      "name": "fast_float",
+      "version": "97b54ca",
+      "license": "MIT",
+      "source": "https://github.com/fastfloat/fast_float/archive/97b54ca9e75f5303507699d27c6b4f4efe4641a1.tar.gz",
+      "sha256": "2b132274539286e41f37857cac22aa8441d21bd86d55de825a3342b149f66801"
+    },
+    {
+      "name": "zlib",
+      "version": "1.4",
+      "license": "Zlib",
+      "source": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz",
+      "sha256": "4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c"
+    },
+    {
+      "name": "llvm-mingw (libc++, compiler-rt, mingw-w64, winpthreads)",
+      "version": "20261215",
+      "license": "Apache-2.0 WITH LLVM-exception AND MIT AND ZPL-2.1 and others",
+      "source": "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz",
+      "sha256": "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
+    }
+  ]
 }

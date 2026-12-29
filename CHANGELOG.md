@@ -4,6 +4,9 @@
 
 ### Changed
 
+- The Windows version is much smaller: the installer has 12 MB instead of 67. libmpv
+  and FFmpeg are built for this app now and only contain what it needs for sound.
+  Their source code is offered beside every release.
 - FFmpeg 9.1 in the Windows version. It repairs a fault through which a damaged
   Monkey's Audio file could fill the memory (CVE-2026-125104).
 - While a song plays, the app saves only the position in it instead of the whole

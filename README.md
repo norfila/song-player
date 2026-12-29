@@ -88,7 +88,9 @@ Requirements for a fresh checkout:
 - Rust 1.94 or newer.
 - **Windows**: the Rust target `x86_64-pc-windows-msvc`, Visual Studio Build
   Tools with **Desktop development with C++**, MSVC and a Windows SDK, and the
-  Microsoft Edge WebView2 Runtime for the Tauri interface.
+  Microsoft Edge WebView2 Runtime for the Tauri interface. libmpv and FFmpeg are
+  built once inside the Windows Subsystem for Linux (`wsl --install -d Ubuntu`), which
+  needs `sudo apt install gcc make patch xz-utils python3-pip` there.
 - **macOS**: Xcode's command line tools (`xcode-select --install`) and Python
   3.10 or newer, which is needed once to build libmpv.
 - **Linux**, with the package names of Ubuntu and Debian: `build-essential
@@ -103,8 +105,7 @@ In the project directory, on Windows in PowerShell:
 
 ```powershell
 npm install
-powershell -File .\scripts\setup-mpv.ps1
-powershell -File .\scripts\setup-ffmpeg.ps1
+wsl python3 scripts/build-mpv-windows.py
 npm run desktop
 ```
 
@@ -150,16 +151,13 @@ the regularly installed toolchain.
 libmpv plays the songs. A separate FFmpeg program does the analysis, the
 waveform, and the preview and export of the audio editor.
 
-**Windows**: `scripts/setup-mpv.ps1` downloads the pinned x64 build
-`mpv-dev-x86_64-20261111-git-bcde6b93cc.7z` from shinchiro, verifies archive and
-DLL against recorded SHA256 values and places `libmpv-2.dll` under
-`src-tauri/resources/mpv/`. This provider is named on the
-[mpv installation page](https://mpv.io/installation/). The script needs Windows
-`tar.exe`; a libmpv SDK or a system-wide mpv installation is not required for
-compiling. The DLL is packaged as an app resource. Build provenance and checksums
-are in `src-tauri/resources/mpv/build-manifest.json`.
-`scripts/setup-ffmpeg.ps1` verifies archive and program against fixed SHA256
-values and installs FFmpeg under `src-tauri/resources/ffmpeg/`.
+**Windows**: `scripts/build-mpv-windows.py` builds libmpv 0.42.0 and FFmpeg 9.1
+from their sources, for sound only. It runs on Linux or inside the Windows
+Subsystem for Linux and takes about a minute after the first download (about 105 MB,
+mostly the compiler). Everything it downloads is checked against recorded SHA256
+values, and so are the two finished files, which come out the same every time.
+They are placed under `src-tauri/resources/mpv/` and `src-tauri/resources/ffmpeg/`,
+with notes on what they were made from, and are packaged with the app.
 
 **macOS**: `scripts/build-mpv.mjs` builds libmpv 0.36.0 and FFmpeg 6.1.7 from
 their sources, for Apple silicon and Intel and for sound only. It takes a few
@@ -209,7 +207,8 @@ npm run release
 This makes what is offered for download, for the system it runs on, in
 `target/publish/files`, with the license texts of everything that is built in:
 
-- **Windows**: an installer and a portable zip. The first build may download the NSIS build tools.
+- **Windows**: an installer and a portable zip, and the source code of libmpv and
+  FFmpeg that has to be offered with them. The first build may download the NSIS build tools.
 - **macOS**: a disk image for both kinds of processor, and the source code of
   libmpv and FFmpeg that has to be offered with it. It needs Rust's parts for
   both: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.

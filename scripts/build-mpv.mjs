@@ -8,8 +8,7 @@
 // from their makers and checked against known checksums.
 // The result is in src-tauri/macos/runtime, with the license texts and the source
 // that has to be offered together with the app.
-// Windows uses scripts/setup-mpv.ps1 and scripts/setup-ffmpeg.ps1, Linux the
-// packages of the system.
+// Windows has scripts/build-mpv-windows.py, Linux uses the packages of the system.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';

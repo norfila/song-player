@@ -5,3 +5,6 @@
 *.png binary
 *.ico binary
 *.icns binary
+
+# Also used inside of Linux when they were fetched on Windows
+scripts/build-mpv-* text eol=lf

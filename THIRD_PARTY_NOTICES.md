@@ -6,46 +6,33 @@ and for macOS. On Linux it uses the libmpv and FFmpeg of the system.
 Rust and frontend dependencies additionally retain their respective licenses,
 recorded in Cargo.lock/package-lock.json and the upstream packages.
 
-## libmpv / mpv (Windows)
+## libmpv and FFmpeg (Windows)
 
-- Upstream: https://github.com/mpv-player/mpv
-- Integration: dynamically loaded C client API, not a modified mpv source tree.
-- License: mpv is GPL-2.0-or-later by default; some specially configured builds
-  can be LGPL. This project treats the supplied third-party build as GPL.
-- Native package provider: https://github.com/shinchiro/mpv-winbuild-cmake
-- Provider referenced by mpv: https://mpv.io/installation/
-- Pinned release: https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261111
-- mpv revision: https://github.com/mpv-player/mpv/tree/bcde6b93cc
-- Build scripts: https://github.com/shinchiro/mpv-winbuild-cmake/tree/bda10a2
-- Build job: https://github.com/shinchiro/mpv-winbuild-cmake/actions/runs/42927840447
-- Artifact: `mpv-dev-x86_64-20261111-git-bcde6b93cc.7z`, baseline x86-64.
-- Archive SHA256: `273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452`.
-- `libmpv-2.dll` SHA256: `88504ee5560942a955405e99dfb5971368e4cf851321f36565bf2a667271db1b`.
+`scripts/build-mpv-windows.py` builds the library `libmpv-2.dll` and the program
+`ffmpeg.exe` from the sources of their makers, for sound only and without network
+code. The program does the loudness analysis, waveforms, previews and exports;
+playback uses the library.
 
-The pinned build incorporates FFmpeg and other native dependencies. Source and
-build configuration references are listed above; FFmpeg revision:
-https://github.com/FFmpeg/FFmpeg/tree/cd4e96eb3 . Each incorporated dependency
-retains its license. Bundled mpv license texts are under
-`src-tauri/resources/mpv/`. The build manifest records binary provenance.
+- mpv 0.42.0: https://github.com/mpv-player/mpv, LGPL-2.1-or-later.
+- FFmpeg 9.1: https://ffmpeg.org/, GPL-2.0-or-later as it is built here
+  (`--enable-gpl`). It is in both files, so both are under the GPL as a whole.
+- libplacebo 7.387.0: https://github.com/haasn/libplacebo, LGPL-2.1-or-later.
+- fast_float: https://github.com/fastfloat/fast_float, MIT (or Apache-2.0 or BSL-1.0).
+- zlib 1.4: https://zlib.net/, Zlib.
+- Built with llvm-mingw 20261215, https://github.com/mstorsjo/llvm-mingw, whose
+  small libraries (libc++, compiler-rt, mingw-w64, winpthreads) end up in both files.
+- Changes: `scripts/build-mpv-windows.patch` takes the subtitles (libass) out of
+  mpv and one unused file for Vulkan out of libplacebo. The others are used as
+  they are.
+- Checksums: of the archives and the finished files in the script, and beside the
+  files in `src-tauri/resources/mpv/build-manifest.json` and
+  `src-tauri/resources/ffmpeg/BUILD.txt`.
+- Source: every release for Windows has a file beside it with all five archives,
+  the patch and the script.
 
-Before publishing a binary distribution, collect the complete dependency license
-inventory and corresponding source/build material for this exact native build.
-An upstream source link alone is not presented here as a complete source offer.
-
-## FFmpeg analysis and editing runtime (Windows)
-
-- Upstream: https://ffmpeg.org/
-- Pinned Windows x64 package: Gyan FFmpeg 9.1 essentials.
-- Archive: https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip
-- Archive SHA256: `b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd`.
-- Executable SHA256: `ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07`.
-- Source revision: https://github.com/FFmpeg/FFmpeg/tree/74e4393595
-- License: GPL version 3, with vendor license, build configuration and provenance
-  bundled under `src-tauri/resources/ffmpeg/`.
-- Setup: `scripts/setup-ffmpeg.ps1` verifies the archive and executable hashes.
-
-This standalone executable supplies loudness analysis, waveforms, preview and
-edited-copy export. Playback continues to use the separate libmpv runtime.
+Some of their files come from others. What those ask for is printed in
+`THIRD-PARTY-LICENSES.txt`, which is in the folder `licenses` of the app.
+This software is based in part on the work of the Independent JPEG Group.
 
 ## libmpv and FFmpeg (macOS)
 

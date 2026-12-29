@@ -24,7 +24,7 @@ const licenses = join(work, 'licenses');
 const files = join(work, 'files');
 const built = join(work, MAC ? 'universal-apple-darwin' : '', 'release');
 const bundles = join(built, 'bundle', MAC ? 'dmg' : LINUX ? 'deb' : 'nsis');
-const runtime = join(root, 'src-tauri', 'macos', 'runtime'); // made by build-mpv.mjs
+const runtime = join(root, 'src-tauri', MAC ? 'macos' : 'windows', 'runtime'); // made by build-mpv.mjs or build-mpv-windows.py
 const SOUND_LIBRARY = '0.0.2-17eb91d'; // the version of Tauri's library for Linux, as it stands in the file
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const run = (program, args, options = {}) => execFileSync(program, args, { cwd: root, encoding: 'utf8', maxBuffer: 1e9, ...options });
@@ -55,6 +55,7 @@ function forWindows() {
   cpSync(licenses, join(folder, 'licenses'), { recursive: true });
   // The tar of Windows also writes zip files.
   run(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-c', '-f', join(files, `song-player-${version}-windows-x64-portable.zip`), '-C', portable, 'Song Player']);
+  offerSource('windows');
 }
 
 /** Both kinds of processor need their part of Rust: rustup target add aarch64-apple-darwin x86_64-apple-darwin */
@@ -76,8 +77,7 @@ function forMac() {
     if (types && types.length < endings.length) throw new Error(`macOS would not offer the app for all of these: ${endings.join(', ')}. Give those Tauri has names for an entry of their own.`);
   }
   offer('.dmg', 'macos-universal.dmg');
-  // The licenses of libmpv and FFmpeg ask for their source in the same place as the app.
-  cpSync(join(runtime, 'source.tar'), join(files, `song-player-${version}-macos-source-of-mpv-and-ffmpeg.tar`));
+  offerSource('macos');
 }
 
 /** Runs on the system it was built on and newer ones, so an older Ubuntu is the better place to build it. */
@@ -105,6 +105,11 @@ function offer(ending, name) {
   cpSync(join(bundles, made), join(files, `song-player-${version}-${name}`));
 }
 
+/** The licenses of libmpv and FFmpeg ask for their source in the same place as the app. */
+function offerSource(system) {
+  cpSync(join(runtime, 'source.tar'), join(files, `song-player-${version}-${system}-source-of-mpv-and-ffmpeg.tar`));
+}
+
 /** desktop.mjs replaces the paths of this computer in what the compiler writes. */
 function checkPaths(program) {
   const text = readFileSync(program).toString('latin1').replaceAll('\0', '').toLowerCase();
@@ -114,7 +119,7 @@ function checkPaths(program) {
 function collectLicenses() {
   const packages = [...new Map([
     ...rustPackages('song-player', root), ...webPackages(),
-    ...(MAC ? JSON.parse(readFileSync(join(runtime, 'licenses.json'), 'utf8')) : LINUX ? soundLibrary() : []),
+    ...(LINUX ? soundLibrary() : JSON.parse(readFileSync(join(runtime, 'licenses.json'), 'utf8'))),
   ].map(one => [`${one.name} ${one.version}`, one])).values()];
   const missing = packages.filter(({ texts }) => !texts.length).map(({ name }) => name);
   if (missing.length) throw new Error(`No license text for: ${missing.join(', ')}`);
@@ -128,8 +133,7 @@ function collectLicenses() {
     'Song Player is built with what is listed here. Where a package offers a choice',
     'of licenses, the texts it comes with are included. The Rust standard library has',
     MAC || LINUX ? 'a file of its own beside this one.' : [
-      'a file of its own beside this one. The texts for libmpv and FFmpeg are in the',
-      'folders "mpv" and "ffmpeg" of the app. The installer was made with NSIS',
+      'a file of its own beside this one. The installer was made with NSIS',
       '(https://nsis.sourceforge.io).',
     ].join('\n'), '',
     ...packages.map(({ name, version, license, source }) => `${name} ${version}: ${license}${source ? `, ${source}` : ''}`), '',

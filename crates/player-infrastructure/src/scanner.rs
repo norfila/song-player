@@ -33,12 +33,10 @@ pub struct ScanResult {
 }
 
 /// A Mac puts "._Song.mp3" beside "Song.mp3" on a USB disk. It holds what the disk
-/// itself cannot store about the song, and no sound. On Windows it counts as a song.
+/// itself cannot store about the song, and no sound.
 fn is_mac_companion(path: &Path) -> bool {
-    !cfg!(windows)
-        && path
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with("._"))
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with("._"))
 }
 
 pub fn is_audio_path(path: &Path) -> bool {
@@ -433,11 +431,7 @@ mod tests {
         let paths = [directory.path(), &companion].map(|path| path.to_string_lossy().into_owned());
         let scan = scan_paths(&paths, true, &directory.path().join("covers")).unwrap();
         let titles: Vec<_> = scan.tracks.iter().map(|track| &track.title).collect();
-        if cfg!(windows) {
-            assert_eq!(titles, ["._Song", "Song"]);
-        } else {
-            assert_eq!(titles, ["Song"]);
-        }
+        assert_eq!(titles, ["Song"]);
         assert!(is_audio_path(Path::new("Artist/.. Baby One More.mp3")));
     }
 

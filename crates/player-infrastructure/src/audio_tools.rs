@@ -22,7 +22,7 @@ use std::{
 };
 
 pub const FFMPEG_WINDOWS_SHA256: &str =
-    "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec";
+    "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07";
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone)]

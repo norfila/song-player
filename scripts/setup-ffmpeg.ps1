@@ -5,11 +5,11 @@ $ProgressPreference = 'SilentlyContinue'
 
 # Windows binary vendor linked by https://ffmpeg.org/download.html.
 # Both the immutable release archive and extracted runtime are pinned.
-$audioToolsVersion = '9.0.2'
-$audioToolsArchive = 'ffmpeg-9.0.2-essentials_build.zip'
+$audioToolsVersion = '9.1'
+$audioToolsArchive = "ffmpeg-$audioToolsVersion-essentials_build.zip"
 $audioToolsUrl = "https://www.gyan.dev/ffmpeg/builds/packages/$audioToolsArchive"
-$audioToolsArchiveHash = '60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba'
-$audioToolsExecutableHash = '3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec'
+$audioToolsArchiveHash = 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd'
+$audioToolsExecutableHash = 'ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07'
 $audioToolsRoot = Split-Path -Parent $PSScriptRoot
 $audioToolsDestination = Join-Path $audioToolsRoot 'src-tauri\resources\ffmpeg'
 $audioToolsExecutable = Join-Path $audioToolsDestination 'ffmpeg.exe'
@@ -24,7 +24,7 @@ $audioToolsDownload = Join-Path $audioToolsWork $audioToolsArchive
 Write-Host "Downloading pinned FFmpeg $audioToolsVersion (Windows x64)..."
 Invoke-WebRequest -Uri $audioToolsUrl -OutFile $audioToolsDownload
 if ((Get-FileHash -LiteralPath $audioToolsDownload -Algorithm SHA256).Hash.ToLowerInvariant() -ne $audioToolsArchiveHash) { throw 'FFmpeg archive failed SHA256 verification.' }
-$audioToolsPackage = 'ffmpeg-9.0.2-essentials_build'
+$audioToolsPackage = "ffmpeg-$audioToolsVersion-essentials_build"
 & tar.exe -xf $audioToolsDownload -C $audioToolsWork "$audioToolsPackage/bin/ffmpeg.exe" "$audioToolsPackage/LICENSE" "$audioToolsPackage/README.txt"
 if ($LASTEXITCODE -ne 0) { throw 'FFmpeg extraction failed.' }
 $audioToolsExtracted = Join-Path $audioToolsWork "$audioToolsPackage\bin\ffmpeg.exe"

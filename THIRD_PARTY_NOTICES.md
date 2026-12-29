@@ -35,11 +35,11 @@ An upstream source link alone is not presented here as a complete source offer.
 ## FFmpeg analysis and editing runtime (Windows)
 
 - Upstream: https://ffmpeg.org/
-- Pinned Windows x64 package: Gyan FFmpeg 9.0.2 essentials.
-- Archive: https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.2-essentials_build.zip
-- Archive SHA256: `60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba`.
-- Executable SHA256: `3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec`.
-- Source revision: https://github.com/FFmpeg/FFmpeg/tree/946fcce07b
+- Pinned Windows x64 package: Gyan FFmpeg 9.1 essentials.
+- Archive: https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip
+- Archive SHA256: `b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd`.
+- Executable SHA256: `ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07`.
+- Source revision: https://github.com/FFmpeg/FFmpeg/tree/74e4393595
 - License: GPL version 3, with vendor license, build configuration and provenance
   bundled under `src-tauri/resources/ffmpeg/`.
 - Setup: `scripts/setup-ffmpeg.ps1` verifies the archive and executable hashes.

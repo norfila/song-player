@@ -4,9 +4,9 @@
 #[cfg(not(target_os = "linux"))]
 use player_application::AppError;
 use player_application::AppResult;
-use std::sync::{atomic::AtomicBool, Arc};
 #[cfg(windows)]
-use std::sync::{atomic::Ordering, mpsc};
+use std::sync::mpsc;
+use std::sync::{atomic::AtomicBool, Arc};
 use tauri::AppHandle;
 #[cfg(not(target_os = "linux"))]
 use tauri::Emitter;
@@ -115,6 +115,7 @@ fn parse_binding(binding: &str) -> AppResult<Shortcut> {
 #[cfg(windows)]
 pub(super) struct GlobalSearch {
     send: mpsc::Sender<Request>,
+    thread: u32,
 }
 #[cfg(windows)]
 struct Request {
@@ -125,10 +126,16 @@ struct Request {
 
 #[cfg(windows)]
 impl GlobalSearch {
-    pub fn spawn(app: AppHandle, running: Arc<AtomicBool>) -> Self {
+    pub fn spawn(app: AppHandle, _running: Arc<AtomicBool>) -> Self {
+        Self::start(move || open_quick_search(&app))
+    }
+    fn start(open: impl Fn() + Send + 'static) -> Self {
         let (send, receive) = mpsc::channel();
-        std::thread::spawn(move || run(app, running, receive));
-        Self { send }
+        let (ready, started) = mpsc::sync_channel(1);
+        std::thread::spawn(move || run(open, ready, receive));
+        // Without the thread there is no number, and `configure` reports that.
+        let thread = started.recv().unwrap_or_default();
+        Self { send, thread }
     }
     pub fn configure(&self, enabled: bool, binding: String) -> AppResult<()> {
         let (send, receive) = mpsc::sync_channel(1);
@@ -139,6 +146,9 @@ impl GlobalSearch {
                 result: send,
             })
             .map_err(|e| AppError::new("global_shortcut_error", e))?;
+        // SAFETY: Only wakes the thread. It had its message queue before it told
+        // its number.
+        unsafe { native::PostThreadMessageW(self.thread, native::WM_APP, 0, 0) };
         receive
             .recv_timeout(std::time::Duration::from_secs(3))
             .map_err(|e| AppError::new("global_shortcut_error", e))?
@@ -146,7 +156,18 @@ impl GlobalSearch {
 }
 
 #[cfg(windows)]
-fn parse_binding(binding: &str) -> AppResult<(u32, u32)> {
+impl Drop for GlobalSearch {
+    fn drop(&mut self) {
+        // SAFETY: Ends the loop of the thread; Windows then frees the shortcut.
+        unsafe { native::PostThreadMessageW(self.thread, native::WM_QUIT, 0, 0) };
+    }
+}
+
+/// `letter_at` tells which letter the present keyboard has at the place of a key.
+/// The settings store the place, and Windows wants the letter: on a German
+/// keyboard Y and Z have changed places.
+#[cfg(windows)]
+fn parse_binding(binding: &str, letter_at: impl Fn(u32) -> u32) -> AppResult<(u32, u32)> {
     let mut parts = binding.split('+').collect::<Vec<_>>();
     let key = parts.pop().unwrap_or_default();
     let mut modifiers = 0_u32;
@@ -183,7 +204,11 @@ fn parse_binding(binding: &str) -> AppResult<(u32, u32)> {
         "ArrowRight" => 0x27,
         "ArrowDown" => 0x28,
         _ if key.len() == 4 && key.starts_with("Key") && key.as_bytes()[3].is_ascii_uppercase() => {
-            key.as_bytes()[3] as u32
+            let name = key.as_bytes()[3];
+            match letter_at(place_of(name)) {
+                0 => name.into(),
+                letter => letter,
+            }
         }
         _ if key.len() == 6 && key.starts_with("Digit") && key.as_bytes()[5].is_ascii_digit() => {
             key.as_bytes()[5] as u32
@@ -197,7 +222,7 @@ fn parse_binding(binding: &str) -> AppResult<(u32, u32)> {
         _ => 0,
     };
     if vk == 0
-        || (modifiers == 2 && vk == b'F' as u32)
+        || (modifiers == 2 && (vk == b'F' as u32 || key == "KeyF"))
         || (modifiers == 1 && (vk == 0x73 || vk == 0x20))
     {
         return Err(AppError::new(
@@ -208,42 +233,90 @@ fn parse_binding(binding: &str) -> AppResult<(u32, u32)> {
     Ok((modifiers | 0x4000, vk)) // MOD_NOREPEAT
 }
 
+/// The scan code of a letter's key, named after the American keyboard as in the
+/// settings. The numbers go through the rows of keys from left to right.
 #[cfg(windows)]
-fn run(app: AppHandle, running: Arc<AtomicBool>, receive: mpsc::Receiver<Request>) {
-    use std::{ffi::c_void, ptr};
+fn place_of(letter: u8) -> u32 {
+    [(0x10, "QWERTYUIOP"), (0x1E, "ASDFGHJKL"), (0x2C, "ZXCVBNM")]
+        .into_iter()
+        .find_map(|(first, row)| Some(first + row.find(char::from(letter))? as u32))
+        .unwrap_or_default()
+}
+
+#[cfg(windows)]
+mod native {
+    use std::ffi::c_void;
+    pub const WM_QUIT: u32 = 0x0012;
+    pub const WM_HOTKEY: u32 = 0x0312;
+    pub const WM_APP: u32 = 0x8000;
+    pub const MAPVK_VSC_TO_VK: u32 = 1;
     #[repr(C)]
     #[derive(Default)]
-    struct Point {
+    pub struct Point {
         x: i32,
         y: i32,
     }
     #[repr(C)]
     #[derive(Default)]
-    struct Message {
-        hwnd: *mut c_void,
-        message: u32,
-        wparam: usize,
-        lparam: isize,
-        time: u32,
-        point: Point,
-        private: u32,
+    pub struct Message {
+        pub hwnd: *mut c_void,
+        pub message: u32,
+        pub wparam: usize,
+        pub lparam: isize,
+        pub time: u32,
+        pub point: Point,
+        pub private: u32,
     }
     #[link(name = "user32")]
     extern "system" {
-        fn RegisterHotKey(hwnd: *mut c_void, id: i32, modifiers: u32, key: u32) -> i32;
-        fn UnregisterHotKey(hwnd: *mut c_void, id: i32) -> i32;
-        fn PeekMessageW(
+        pub fn RegisterHotKey(hwnd: *mut c_void, id: i32, modifiers: u32, key: u32) -> i32;
+        pub fn UnregisterHotKey(hwnd: *mut c_void, id: i32) -> i32;
+        pub fn GetMessageW(message: *mut Message, hwnd: *mut c_void, min: u32, max: u32) -> i32;
+        pub fn PeekMessageW(
             message: *mut Message,
             hwnd: *mut c_void,
             min: u32,
             max: u32,
             remove: u32,
         ) -> i32;
+        pub fn PostThreadMessageW(thread: u32, message: u32, wparam: usize, lparam: isize) -> i32;
+        pub fn GetKeyboardLayout(thread: u32) -> *mut c_void;
+        pub fn MapVirtualKeyExW(code: u32, kind: u32, layout: *mut c_void) -> u32;
     }
+    #[link(name = "kernel32")]
+    extern "system" {
+        pub fn GetCurrentThreadId() -> u32;
+    }
+}
+
+/// Sleeps until Windows has a message for it: the shortcut was pressed, or there is
+/// a request to look at.
+#[cfg(windows)]
+fn run(open: impl Fn(), ready: mpsc::SyncSender<u32>, receive: mpsc::Receiver<Request>) {
+    use native::*;
+    use std::ptr;
+    let mut message = Message::default();
+    // SAFETY: Correct MSG layout and a writable buffer. Looking for a message gives
+    // the thread its queue, so that nothing sent to it from now on is lost.
+    let thread = unsafe {
+        PeekMessageW(&mut message, ptr::null_mut(), WM_APP, WM_APP, 0);
+        GetCurrentThreadId()
+    };
+    let _ = ready.send(thread);
+    let letter_at = |place| {
+        // SAFETY: Both only look something up in the present keyboard layout.
+        unsafe { MapVirtualKeyExW(place, MAPVK_VSC_TO_VK, GetKeyboardLayout(0)) }
+    };
     let mut active: Option<(i32, (u32, u32))> = None;
     let mut next_id = 0x4150;
-    while running.load(Ordering::Relaxed) {
-        if let Ok(request) = receive.recv_timeout(std::time::Duration::from_millis(40)) {
+    // SAFETY: As above. Zero means WM_QUIT, less than zero an error.
+    while unsafe { GetMessageW(&mut message, ptr::null_mut(), 0, 0) } > 0 {
+        if message.message == WM_HOTKEY
+            && active.is_some_and(|(id, _)| message.wparam == id as usize)
+        {
+            open();
+        }
+        while let Ok(request) = receive.try_recv() {
             let result = if !request.enabled {
                 if let Some((id, _)) = active.take() {
                     unsafe {
@@ -252,7 +325,7 @@ fn run(app: AppHandle, running: Arc<AtomicBool>, receive: mpsc::Receiver<Request
                 }
                 Ok(())
             } else {
-                parse_binding(&request.binding).and_then(|keys| {
+                parse_binding(&request.binding, letter_at).and_then(|keys| {
                     if active.is_some_and(|(_, old)| old == keys) {
                         return Ok(());
                     }
@@ -276,19 +349,6 @@ fn run(app: AppHandle, running: Arc<AtomicBool>, receive: mpsc::Receiver<Request
                 })
             };
             let _ = request.result.send(result);
-        }
-        let mut message = Message::default();
-        // SAFETY: Correct MSG layout, writable buffer on owning thread; only
-        // WM_HOTKEY messages for this thread are removed from its message queue.
-        while unsafe { PeekMessageW(&mut message, ptr::null_mut(), 0x0312, 0x0312, 1) } != 0 {
-            if active.is_some_and(|(id, _)| message.wparam == id as usize) {
-                open_quick_search(&app);
-            }
-        }
-    }
-    if let Some((id, _)) = active {
-        unsafe {
-            UnregisterHotKey(ptr::null_mut(), id);
         }
     }
 }
@@ -327,10 +387,55 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn bindings_require_dedicated_modifier_and_reject_plain_find() {
-        assert_eq!(parse_binding("Ctrl+Alt+Space").unwrap(), (0x4003, 0x20));
-        assert_eq!(parse_binding("Ctrl+Shift+KeyK").unwrap(), (0x4006, 75));
-        assert!(parse_binding("Ctrl+KeyF").is_err());
-        assert!(parse_binding("Space").is_err());
-        assert!(parse_binding("Ctrl+Ctrl+Space").is_err());
+        let american = |place| {
+            let letters = b'A'..=b'Z';
+            letters
+                .into_iter()
+                .find(|letter| place_of(*letter) == place)
+                .map_or(0, u32::from)
+        };
+        let parse = |binding| parse_binding(binding, american);
+        assert_eq!(parse("Ctrl+Alt+Space").unwrap(), (0x4003, 0x20));
+        assert_eq!(parse("Ctrl+Shift+KeyK").unwrap(), (0x4006, 75));
+        assert_eq!(parse("Ctrl+Shift+Digit7").unwrap(), (0x4006, 0x37));
+        assert!(parse("Ctrl+KeyF").is_err());
+        assert!(parse("Space").is_err());
+        assert!(parse("Ctrl+Ctrl+Space").is_err());
+    }
+    #[cfg(windows)]
+    #[test]
+    fn a_shortcut_listens_to_the_key_that_was_pressed_on_every_keyboard() {
+        // On a German keyboard Y is where the American one has Z.
+        let german = |place| match place {
+            0x15 => u32::from(b'Z'),
+            0x2C => u32::from(b'Y'),
+            0x25 => u32::from(b'K'),
+            _ => 0,
+        };
+        let key = |binding| parse_binding(binding, german).unwrap().1;
+        assert_eq!(key("Ctrl+Alt+KeyY"), u32::from(b'Z'));
+        assert_eq!(key("Ctrl+Alt+KeyZ"), u32::from(b'Y'));
+        assert_eq!(key("Ctrl+Alt+KeyK"), u32::from(b'K'));
+        // A keyboard that does not know the place keeps the name.
+        assert_eq!(key("Ctrl+Alt+KeyM"), u32::from(b'M'));
+    }
+    #[cfg(windows)]
+    #[test]
+    fn requests_wake_the_sleeping_thread() {
+        let (send, pressed) = mpsc::channel();
+        let search = GlobalSearch::start(move || send.send(()).unwrap());
+        for _ in 0..3 {
+            search.configure(false, "Ctrl+Alt+Space".into()).unwrap();
+            assert!(search.configure(true, "Space".into()).is_err());
+        }
+        // SAFETY: Only sends a number to the thread. No shortcut is set up, so this
+        // message belongs to nobody.
+        unsafe { native::PostThreadMessageW(search.thread, native::WM_HOTKEY, 0x4150, 0) };
+        search.configure(false, String::new()).unwrap();
+        assert!(pressed.try_recv().is_err());
+        drop(search);
+        // The thread is gone, and the sender it held with it.
+        let end = pressed.recv_timeout(std::time::Duration::from_secs(3));
+        assert_eq!(end, Err(mpsc::RecvTimeoutError::Disconnected));
     }
 }

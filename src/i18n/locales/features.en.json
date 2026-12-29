@@ -5,6 +5,7 @@
       "analysis": { "running": "Analyzing loudness …", "completed": "Loudness values calculated", "cancelled": "Analysis cancelled", "failed": "Analysis failed" },
       "export": { "running": "Exporting edited copy …", "completed": "Edited copy exported", "cancelled": "Export cancelled", "failed": "Export failed" },
       "details": "Show error details", "failedHint": "Check that the files are accessible and enough storage space is available.",
+      "unwritten_one": "The loudness could not be written into {{count}} file. Song Player still uses the calculated value.", "unwritten_other": "The loudness could not be written into {{count}} files. Song Player still uses the calculated values.", "unwrittenSongs": "Show these files",
       "otherRunning": "Another audio task is running. Wait for it to finish."
     },
     "statistics": {

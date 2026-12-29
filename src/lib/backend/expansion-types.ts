@@ -7,7 +7,7 @@ export interface SleepTimer { mode: 'minutes' | 'track' | 'queue'; endsAt: numbe
 export interface StatisticsTrack { trackId: string; title: string; artist: string; album: string; path: string; plays: number; listenedSeconds: number }
 export interface Statistics { plays: number; listenedSeconds: number; tracks: StatisticsTrack[]; artists: { artist: string; plays: number; listenedSeconds: number }[] }
 export interface ExternalLaunch { id: string; paths: string[]; folders: string[] }
-export interface AudioJob { id: string; kind: 'analysis' | 'export'; status: 'running' | 'completed' | 'cancelled' | 'failed'; progress: number; message: string | null; outputPath: string | null }
+export interface AudioJob { id: string; kind: 'analysis' | 'export'; status: 'running' | 'completed' | 'cancelled' | 'failed'; progress: number; message: string | null; outputPath: string | null; /** Songs whose files could not take the loudness, each with the reason. */ unwritten: string[] }
 export interface AnalysisOptions { trackIds: string[]; grouping: GainGrouping; writeTags: boolean }
 export interface AudioSelection { trackId: string; start: number; end: number; remove: boolean }
 export interface AudioExportOptions extends AudioSelection { outputPath: string }

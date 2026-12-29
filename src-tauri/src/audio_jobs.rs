@@ -23,6 +23,8 @@ pub(super) struct AudioJob {
     pub progress: f64,
     pub message: Option<String>,
     pub output_path: Option<String>,
+    /// The songs whose files could not take the loudness, each with the reason.
+    pub unwritten: Vec<String>,
 }
 pub(super) struct AudioJobs {
     current: Mutex<Option<AudioJob>>,
@@ -69,6 +71,7 @@ impl AudioJobs {
             progress: 0.0,
             message: None,
             output_path: None,
+            unwritten: vec![],
         };
         *current = Some(job.clone());
         Ok((job, cancel))
@@ -136,6 +139,27 @@ pub(super) fn get_audio_job(state: State<'_, HostState>) -> AppResult<Option<Aud
 #[tauri::command]
 pub(super) fn cancel_audio_job(state: State<'_, HostState>) {
     state.audio_jobs.cancel();
+}
+
+/// Writes into every song it can: one that is locked is no reason to leave out
+/// those behind it. Returns the paths it has written and what went wrong.
+fn write_each(
+    tracks: &[Track],
+    cancel: &AtomicBool,
+    write: impl Fn(&Path) -> AppResult<()>,
+) -> (Vec<String>, Vec<String>) {
+    let mut written = vec![];
+    let mut failed = vec![];
+    for track in tracks {
+        if cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        match write(Path::new(&track.path)) {
+            Ok(()) => written.push(track.path.clone()),
+            Err(error) => failed.push(format!("{}: {}", track.path, error.details)),
+        }
+    }
+    (written, failed)
 }
 
 fn group_key(track: &Track, grouping: GainGrouping) -> String {
@@ -253,6 +277,7 @@ pub(super) fn start_loudness_analysis(
     tauri::async_runtime::spawn_blocking(move || {
         let total = groups.values().map(|g| g.len()).sum::<usize>().max(1) as f64;
         let mut completed = 0_f64;
+        let mut unwritten = vec![];
         let mut last = Instant::now() - std::time::Duration::from_secs(1);
         let result = (|| -> AppResult<Option<String>> {
             for (key, mut tracks) in groups {
@@ -315,24 +340,14 @@ pub(super) fn start_loudness_analysis(
                     return Err(AppError::new("cancelled", "Audio task cancelled"));
                 }
                 if write_tags {
-                    let mut written = vec![];
-                    let tag_result = (|| -> AppResult<()> {
-                        for track in &tracks {
-                            if cancel.load(Ordering::Relaxed) {
-                                return Err(AppError::new("cancelled", "Audio task cancelled"));
-                            }
-                            write_gain_tags(
-                                Path::new(&track.path),
-                                gain,
-                                grouping == GainGrouping::Album,
-                            )
-                            .map_err(processing)?;
-                            written.push(track.path.clone());
-                        }
-                        Ok(())
-                    })();
+                    let (written, failed) = write_each(&tracks, &cancel, |path| {
+                        write_gain_tags(path, gain, grouping == GainGrouping::Album)
+                            .map_err(processing)
+                    });
+                    let cancelled = written.len() + failed.len() < tracks.len();
+                    unwritten.extend(failed);
                     // Batch refresh invalidates the previous group exactly once.
-                    // On a later file failure, even successful earlier metadata
+                    // Even after a cancellation, successful earlier metadata
                     // writes receive their new fingerprints before returning.
                     if !written.is_empty() {
                         let scan = super::scan_requested(&written, false, &state.cover_dir)?;
@@ -349,7 +364,9 @@ pub(super) fn start_loudness_analysis(
                         }
                         lock_player(&state)?.refresh_scanned_metadata(scan.tracks)?;
                     }
-                    tag_result?;
+                    if cancelled {
+                        return Err(AppError::new("cancelled", "Audio task cancelled"));
+                    }
                 }
                 let _commands = state
                     .commands
@@ -367,9 +384,11 @@ pub(super) fn start_loudness_analysis(
             }
             Ok(None)
         })();
-        app.state::<HostState>()
-            .audio_jobs
-            .finish(&app, &job.id, result);
+        let jobs = &app.state::<HostState>().audio_jobs;
+        if !unwritten.is_empty() {
+            jobs.update(&app, &job.id, |job| job.unwritten = unwritten);
+        }
+        jobs.finish(&app, &job.id, result);
     });
     Ok(response)
 }
@@ -491,6 +510,29 @@ pub(super) async fn get_audio_preview(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_song_that_cannot_be_written_does_not_stop_those_behind_it() {
+        let tracks = ["a.mp3", "locked.mp3", "c.mp3"].map(|path| Track {
+            path: path.into(),
+            ..Track::default()
+        });
+        let go_on = AtomicBool::new(false);
+        let (written, failed) = write_each(&tracks, &go_on, |path| {
+            if path == Path::new("locked.mp3") {
+                return Err(AppError::new("tag_error", "Access is denied"));
+            }
+            Ok(())
+        });
+        assert_eq!(written, ["a.mp3", "c.mp3"]);
+        assert_eq!(failed, ["locked.mp3: Access is denied"]);
+        let cancelled = AtomicBool::new(false);
+        let (written, failed) = write_each(&tracks, &cancelled, |_| {
+            cancelled.store(true, Ordering::Relaxed);
+            Ok(())
+        });
+        assert_eq!((written.len(), failed.len()), (1, 0));
+    }
+
     #[test]
     fn folder_groups_are_path_based_and_albums_respect_album_artist() {
         let a = Track {

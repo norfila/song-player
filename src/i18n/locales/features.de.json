@@ -5,6 +5,7 @@
       "analysis": { "running": "Lautstärke wird analysiert …", "completed": "Lautstärkewerte berechnet", "cancelled": "Analyse abgebrochen", "failed": "Analyse fehlgeschlagen" },
       "export": { "running": "Bearbeitete Kopie wird exportiert …", "completed": "Bearbeitete Kopie exportiert", "cancelled": "Export abgebrochen", "failed": "Export fehlgeschlagen" },
       "details": "Fehlerdetails anzeigen", "failedHint": "Prüfe, ob die Dateien erreichbar sind und genügend Speicherplatz verfügbar ist.",
+      "unwritten_one": "In {{count}} Datei konnte die Lautstärke nicht geschrieben werden. In Song Player gilt der berechnete Wert trotzdem.", "unwritten_other": "In {{count}} Dateien konnte die Lautstärke nicht geschrieben werden. In Song Player gelten die berechneten Werte trotzdem.", "unwrittenSongs": "Betroffene Dateien anzeigen",
       "otherRunning": "Eine andere Audioaufgabe läuft gerade. Warte, bis sie abgeschlossen ist."
     },
     "statistics": {

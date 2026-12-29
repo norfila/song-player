@@ -793,6 +793,32 @@ pub fn write_gain_tags(path: &Path, result: GainResult, album: bool) -> Result<(
 mod tests {
     use super::*;
     use crate::test_sounds;
+    #[cfg(windows)]
+    #[test]
+    fn a_write_protected_song_stays_as_it_is_without_a_copy_beside_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let song = directory.path().join("Song.mp3");
+        let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sounds/tone.mp3");
+        fs::write(&song, fs::read(&original).unwrap()).unwrap();
+        let protect = |on| {
+            let mut permissions = fs::metadata(&song).unwrap().permissions();
+            permissions.set_readonly(on);
+            fs::set_permissions(&song, permissions).unwrap();
+        };
+        protect(true);
+        let gain = GainResult {
+            gain: -3.,
+            peak: 0.5,
+        };
+        let refused = write_gain_tags(&song, gain, false).is_err();
+        let files = fs::read_dir(directory.path()).unwrap().count();
+        protect(false);
+        assert!(refused);
+        assert_eq!(files, 1, "Nothing is left behind");
+        assert_eq!(fs::read(&song).unwrap(), fs::read(&original).unwrap());
+        write_gain_tags(&song, gain, false).unwrap();
+    }
+
     #[test]
     fn parses_only_finite_complete_scanner_results() {
         let value = parse_replaygain(

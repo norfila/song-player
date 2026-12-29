@@ -11,6 +11,7 @@ import { ExternalFolderOffer } from './components/ExternalFolderOffer';
 import { Dialog } from './components/Dialog';
 import { resetSearchUsage } from './lib/power-search';
 import { SIDEBAR_ICONS } from './lib/settings-transfer';
+import { searchText } from './lib/power-search';
 import type { SearchDocument } from './lib/power-search';
 import type { ExternalLaunch, FailedSongs, Playlist } from './lib/backend/types';
 import { DataSettingsPanel } from './features/settings/DataSettingsPanel';
@@ -254,8 +255,8 @@ export default function App() {
   }, [activePlaylist, snapshot?.tracks]);
   const displayedTracks = useMemo(() => {
     const source = group?.tracks || (activePlaylist ? playlistTracks : page === 'favorites' ? (snapshot?.tracks.filter(track => snapshot.favoriteTrackIds?.includes(track.id)) || []) : libraryTracks);
-    const query = search.trim().toLocaleLowerCase(i18n.language);
-    const tracks = query ? source.filter(track => `${track.title} ${track.artist} ${track.album} ${track.path}`.toLocaleLowerCase(i18n.language).includes(query)) : [...source];
+    const query = searchText(search.trim(), i18n.language);
+    const tracks = query ? source.filter(track => searchText(`${track.title} ${track.artist} ${track.album} ${track.path}`, i18n.language).includes(query)) : [...source];
     // A playlist retains its explicitly saved order until the user selects another sort.
     if (activePlaylist && sort === 'manual') return descending ? tracks.reverse() : tracks;
     const compare = new Intl.Collator(i18n.language, { numeric: true, sensitivity: 'base' });
@@ -279,7 +280,7 @@ export default function App() {
       if (!grouped.has(key)) grouped.set(key, { name: page === 'folders' ? basename(parentFolder(track.path)) : track.album || t('library.unknownAlbum'), subtitle: page === 'folders' ? parentFolder(track.path) : track.albumArtist || track.artist || t('library.unknownArtist'), tracks: [] });
       grouped.get(key)!.tracks.push(track);
     }
-    return [...grouped.entries()].filter(([, entry]) => `${entry.name} ${entry.subtitle}`.toLocaleLowerCase(i18n.language).includes(search.toLocaleLowerCase(i18n.language))).sort((a, b) => a[1].name.localeCompare(b[1].name, i18n.language, { numeric: true }));
+    return [...grouped.entries()].filter(([, entry]) => searchText(`${entry.name} ${entry.subtitle}`, i18n.language).includes(searchText(search, i18n.language))).sort((a, b) => a[1].name.localeCompare(b[1].name, i18n.language, { numeric: true }));
   }, [libraryTracks, page, search, i18n.language, t]);
 
   const selectionIdentity = useMemo(() => displayedTracks.map(track => track.id).join('\u0000'), [displayedTracks]);
@@ -421,7 +422,7 @@ export default function App() {
     <PanelResizeHandle value={sidebarWidth} min={160} collapsed={SIDEBAR_ICONS} max={sidebarMax} defaultValue={220} label={t('settings.resizeSidebar')} controls="library-navigation" direction="right" style={{ left: 'var(--sidebar-width)' }} onChange={width => resizePanel('sidebar', width)} onCommit={width => resizePanel('sidebar', width, true)} />
 
     <main className="main-pane">
-      <header className={`topbar ${page === 'settings' ? 'settings-header' : ''}`}>{page === 'settings' ? <div className="settings-topbar"><button className="icon-button" title={t('app.back')} aria-label={t('app.back')} onClick={() => navigate('library')}><ArrowLeft size={18} aria-hidden="true" /></button><h1>{t('settings.title')}</h1></div> : <div className="search-field"><Search size={18} /><input ref={searchInput} value={search} autoCorrect="off" onChange={e => setSearch(e.target.value)} placeholder={t('app.search')} aria-label={t('app.searchLabel')} />{search ? <button className="icon-button small" aria-label={t('app.resetSearch')} onClick={() => setSearch('')}><X size={16} /></button> : <kbd>{formatShortcut(shortcuts.search)}</kbd>}</div>}<div className="topbar-actions">{busyVisible && <LoaderCircle size={18} className="spin busy-indicator" aria-label={t('app.busy')} />}<button className={`icon-button ${queueVisible ? 'is-on' : ''}`} title={t(queueVisible ? 'app.hideQueue' : 'app.showQueue')} aria-label={t(queueVisible ? 'app.hideQueue' : 'app.showQueue')} aria-expanded={queueVisible} aria-controls="active-queue" onClick={toggleQueue}><ListEnd size={20} /></button></div></header>
+      <header className={`topbar ${page === 'settings' ? 'settings-header' : ''}`}>{page === 'settings' ? <div className="settings-topbar"><button className="icon-button" title={t('app.back')} aria-label={t('app.back')} onClick={() => navigate('library')}><ArrowLeft size={18} aria-hidden="true" /></button><h1>{t('settings.title')}</h1></div> : <div className="search-field"><Search size={18} /><input ref={searchInput} value={search} autoCorrect="off" onChange={e => setSearch(e.target.value)} placeholder={t('app.search')} aria-label={t('app.searchLabel')} />{search ? <button className="icon-button small" aria-label={t('app.resetSearch')} onClick={() => setSearch('')}><X size={16} /></button> : <kbd>{formatShortcut(shortcuts.search, t('shortcuts.space'))}</kbd>}</div>}<div className="topbar-actions">{busyVisible && <LoaderCircle size={18} className="spin busy-indicator" aria-label={t('app.busy')} />}<button className={`icon-button ${queueVisible ? 'is-on' : ''}`} title={t(queueVisible ? 'app.hideQueue' : 'app.showQueue')} aria-label={t(queueVisible ? 'app.hideQueue' : 'app.showQueue')} aria-expanded={queueVisible} aria-controls="active-queue" onClick={toggleQueue}><ListEnd size={20} /></button></div></header>
       <div className={`main-scroll ${page === 'settings' ? 'settings-scroll' : ''}`}>
         {isDesktop && snapshot.settings.defaultAppReminder && defaultHintVisible && defaultAppStatus?.supported && defaultAppStatus.missingExtensions.length > 0 && <DefaultAppNotice status={defaultAppStatus}
           onOpen={() => { void run(async () => { await api.openDefaultAppsSettings(); setDefaultHintVisible(false); }, false); }}

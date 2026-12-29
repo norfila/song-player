@@ -78,13 +78,13 @@ export function ShortcutEditor({ value, onChange, disabled = false }: Props) {
           <button type="button" id={`${descriptionId}-${action}-capture`} data-shortcut-recorder {...focusOnClick}
             className={`shortcut-capture ${recording === action ? 'recording' : ''}`} disabled={busy}
             aria-describedby={`${descriptionId}${error ? ` ${errorId}` : ''}`}
-            aria-label={`${t(`shortcuts.actions.${action}`)}: ${recording === action ? t('shortcuts.record') : `${formatShortcut(shortcuts[action]) || t('shortcuts.disabled')}. ${t('shortcuts.change')}`}`}
+            aria-label={`${t(`shortcuts.actions.${action}`)}: ${recording === action ? t('shortcuts.record') : `${formatShortcut(shortcuts[action], t('shortcuts.space')) || t('shortcuts.disabled')}. ${t('shortcuts.change')}`}`}
             aria-pressed={recording === action}
             onKeyDown={event => capture(event, action)}
             onBlur={() => { if (recording === action) setRecording(null); }}
             onClick={() => { setError(null); setRecording(recording === action ? null : action); }}>
             {recording === action ? <span className="shortcut-recording-text" aria-live="polite">{t('shortcuts.record')}</span>
-              : shortcuts[action] ? <kbd>{formatShortcut(shortcuts[action])}</kbd> : <span className="shortcut-unassigned">{t('shortcuts.disabled')}</span>}
+              : shortcuts[action] ? <kbd>{formatShortcut(shortcuts[action], t('shortcuts.space'))}</kbd> : <span className="shortcut-unassigned">{t('shortcuts.disabled')}</span>}
           </button>
           <button type="button" className="icon-button shortcut-clear" disabled={busy || !shortcuts[action]}
             aria-label={`${t('shortcuts.clear')}: ${t(`shortcuts.actions.${action}`)}`}

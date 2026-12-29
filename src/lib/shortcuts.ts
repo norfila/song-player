@@ -129,12 +129,25 @@ const KEY_LABELS: Record<string, string> = {
   NumpadDecimal: 'Num .', NumpadEnter: 'Num Enter', NumpadEqual: 'Num =',
 };
 
+/** The letters on the keys of this keyboard, by the place of the key: on a German one, Y and Z have changed places. */
+const letters: Record<string, string> = {};
+
+/** Only the web view of Windows tells what is on the keys. Elsewhere the names of the American keyboard stay. */
+export async function readKeyboard(keyboard = (globalThis.navigator as { keyboard?: { getLayoutMap?: () => Promise<Iterable<[string, string]>> } } | undefined)?.keyboard): Promise<void> {
+  try {
+    for (const [code, sign] of await keyboard?.getLayoutMap?.() ?? []) {
+      if (/^Key[A-Z]$/.test(code) && /^\p{L}$/u.test(sign)) letters[code] = sign.toLocaleUpperCase();
+    }
+  } catch { /* The names of the American keyboard stay. */ }
+}
+
 /** The signs on a Mac's keys and in its menus, in the order Apple uses. */
 const MAC_MODIFIERS: [string, string][] = [['Alt', '⌥'], ['Shift', '⇧'], ['Ctrl', '⌘']];
 
-export function formatShortcut(binding: string, mac = isMac): string {
+/** `space` is what the space bar is called in the language of the app. */
+export function formatShortcut(binding: string, space: string, mac = isMac): string {
   const parts = binding.split('+');
-  const label = (part: string) => KEY_LABELS[part] ?? (/^Key[A-Z]$/.test(part) ? part.slice(3) : /^Digit[0-9]$/.test(part) ? part.slice(5) : /^Numpad[0-9]$/.test(part) ? `Num ${part.slice(6)}` : part);
+  const label = (part: string) => part === 'Space' ? space : letters[part] ?? KEY_LABELS[part] ?? (/^Key[A-Z]$/.test(part) ? part.slice(3) : /^Digit[0-9]$/.test(part) ? part.slice(5) : /^Numpad[0-9]$/.test(part) ? `Num ${part.slice(6)}` : part);
   if (mac) return MAC_MODIFIERS.filter(([modifier]) => parts.includes(modifier)).map(([, sign]) => sign).join('') + label(parts[parts.length - 1]);
   return parts.map(label).join(' + ');
 }

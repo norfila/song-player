@@ -1,5 +1,7 @@
 export interface SearchDocument { id: string; label: string; detail: string; keywords?: string; kind: 'track' | 'action'; disabled?: boolean }
 export type SearchUsage = Record<string, { count: number; usedAt: number }>;
+/** For searches that compare letter by letter: apostrophes, quotes and dashes come in several kinds, and what is typed is often not the kind in the song. */
+export const searchText = (value: string, language?: string) => value.toLocaleLowerCase(language).replace(/[\u2018\u2019\u201A\u201B\u02BC\u2032\u00B4`]/g, "'").replace(/[\u201C-\u201F\u2033\u00AB\u00BB]/g, '"').replace(/[\u2010-\u2015\u2212]/g, '-');
 export const normalizeSearch = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 function distance(a: string, b: string) {
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);

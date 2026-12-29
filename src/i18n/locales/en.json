@@ -383,6 +383,7 @@
     "conflict": "Already assigned to “{{action}}”.",
     "reserved": "This shortcut is reserved by your operating system.",
     "invalid": "This key combination cannot be used.",
+    "space": "Space",
     "actions": {
       "playPause": "Play / pause",
       "previous": "Previous track",

@@ -127,7 +127,7 @@ export function TitleBar({ snapshot, onCommand, onRun, onNowPlaying, onSettings,
           if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); buttons[event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length]?.focus(); }
           if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); setMenu(names[(names.indexOf(name) + (event.key === 'ArrowRight' ? 1 : 2)) % 3]); }
         }}>
-          {items[name].map((item, index) => <div key={index}>{item.separator && <div className="menu-divider" role="separator" />}<button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} disabled={item.disabled} onClick={() => choose(item)}><span className="titlebar-check">{item.checked && <Check size={14} />}</span><span>{item.label}</span>{item.binding && <kbd>{formatShortcut(item.binding)}</kbd>}</button></div>)}
+          {items[name].map((item, index) => <div key={index}>{item.separator && <div className="menu-divider" role="separator" />}<button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} disabled={item.disabled} onClick={() => choose(item)}><span className="titlebar-check">{item.checked && <Check size={14} />}</span><span>{item.label}</span>{item.binding && <kbd>{formatShortcut(item.binding, t('shortcuts.space'))}</kbd>}</button></div>)}
         </div>}
       </div>)}
     </nav>

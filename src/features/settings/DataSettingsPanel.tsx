@@ -80,7 +80,7 @@ export function DataSettingsPanel({ snapshot, onSnapshot }: Props) {
         [t('features.equalizer.preamp'), `${current.equalizer.preamp} dB`, `${item.audio.equalizer.preamp} dB`],
       );
     }
-    if (section === 'shortcuts' && item.shortcuts) for (const [action, binding] of Object.entries(item.shortcuts)) rows.push([t(`shortcuts.actions.${action}`), formatShortcut(current.shortcuts[action] || '') || '—', formatShortcut(binding) || '—']);
+    if (section === 'shortcuts' && item.shortcuts) for (const [action, binding] of Object.entries(item.shortcuts)) rows.push([t(`shortcuts.actions.${action}`), formatShortcut(current.shortcuts[action] || '', t('shortcuts.space')) || '—', formatShortcut(binding, t('shortcuts.space')) || '—']);
     if (section === 'layout' && item.layout) rows.push(
       [t('settings.resizeSidebar'), `${current.panelWidths.sidebar} px`, `${item.layout.panelWidths.sidebar} px`],
       [t('settings.resizeQueue'), `${current.panelWidths.queue} px`, `${item.layout.panelWidths.queue} px`],
@@ -92,7 +92,7 @@ export function DataSettingsPanel({ snapshot, onSnapshot }: Props) {
     if (section === 'device' && item.device) rows.push([t('settings.output'), deviceName(current.outputDevice), deviceName(item.device.outputDevice)]);
     if (section === 'device' && item.device?.globalSearch) rows.push(
       [t('features.globalSearch.enable'), yesNo(current.globalSearch.enabled), yesNo(item.device.globalSearch.enabled)],
-      [t('features.globalSearch.binding'), formatShortcut(current.globalSearch.binding), formatShortcut(item.device.globalSearch.binding)],
+      [t('features.globalSearch.binding'), formatShortcut(current.globalSearch.binding, t('shortcuts.space')), formatShortcut(item.device.globalSearch.binding, t('shortcuts.space'))],
     );
     if (section === 'library' && item.library) rows.push([t('settings.folders'), snapshot.libraryFolders.join(', ') || '—', [...new Set([...snapshot.libraryFolders, ...item.library.folders])].join(', ') || '—']);
     return <details className="configuration-details" key={section}>

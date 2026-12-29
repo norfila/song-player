@@ -199,7 +199,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
         placeholder={t('settingsNav.searchPlaceholder')} aria-label={t('settingsNav.searchPlaceholder')}
         aria-controls="settings-category-content" autoComplete="off" autoCorrect="off" spellCheck={false} />
       {query ? <button className="icon-button" type="button" title={t('settingsNav.clearSearch')} aria-label={t('settingsNav.clearSearch')}
-        onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={16} /></button> : shortcuts.search ? <kbd>{formatShortcut(shortcuts.search)}</kbd> : null}
+        onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={16} /></button> : shortcuts.search ? <kbd>{formatShortcut(shortcuts.search, t('shortcuts.space'))}</kbd> : null}
     </div>
     <div className="settings-workspace-body">
       <nav className="settings-category-nav" aria-label={t('settingsNav.navigation')}>

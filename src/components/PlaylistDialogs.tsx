@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Plus, Search, Upload, X } from 'lucide-react';
+import { searchText } from '../lib/power-search';
 import type { Playlist, PlaylistIcon as IconValue, Track } from '../lib/backend/types';
 import { api, isDesktop } from '../lib/backend';
 import { Dialog } from './Dialog';
@@ -22,7 +23,7 @@ export function PlaylistMembershipDialog({ tracks, playlists, onSave, onCreate, 
     try { await onSave(playlists.filter(list => choices[list.id] ?? membership(list) === true).map(list => list.id), playlists.filter(list => choices[list.id] === undefined && membership(list) === 'mixed').map(list => list.id)); onClose(); }
     catch { setError(true); } finally { setBusy(false); }
   };
-  const results = playlists.filter(list => list.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const results = playlists.filter(list => searchText(list.name).includes(searchText(query.trim())));
   return <Dialog title={t('workspace.membership')} onClose={() => { if (!busy) onClose(); }} className="membership-dialog">
     <div className="expansion-dialog-heading"><div><h2>{t('workspace.membership')}</h2><p>{t('workspace.membershipHint', { count: tracks.length })}</p></div><button className="icon-button" aria-label={t('app.close')} disabled={busy} onClick={onClose}><X size={20} /></button></div>
     <div className="expansion-search"><Search size={18} /><input data-autofocus value={query} autoCorrect="off" onChange={event => setQuery(event.target.value)} placeholder={t('workspace.searchPlaylists')} aria-label={t('workspace.searchPlaylists')} /></div>

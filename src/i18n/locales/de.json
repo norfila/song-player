@@ -383,6 +383,7 @@
     "conflict": "Bereits „{{action}}“ zugewiesen.",
     "reserved": "Diese Kombination ist vom Betriebssystem reserviert.",
     "invalid": "Diese Tastenkombination kann nicht verwendet werden.",
+    "space": "Leertaste",
     "actions": {
       "playPause": "Abspielen / Pausieren",
       "previous": "Vorheriger Titel",

@@ -1,5 +1,33 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- FFmpeg 9.1 in the Windows version. It repairs a fault through which a damaged
+  Monkey's Audio file could fill the memory (CVE-2026-125104).
+- While a song plays, the app saves only the position in it instead of the whole
+  library every now and then.
+
+### Fixed
+
+- With the loudness adjustment on, every song has its own loudness from the
+  first moment, also when it begins by itself after another.
+- A sound shorter than about 0.2 seconds no longer leaves the player on
+  "playing" after it has ended.
+- Writing the loudness into several songs goes on when one of them cannot be
+  written, and the app names the songs that were left out.
+- The search finds "Don't Stop" whichever kind of apostrophe is typed or stands
+  in the song. The same goes for quotes and dashes.
+- On Windows, a shortcut for the quick search with Y or Z listens to the right
+  key on a German keyboard, and all shortcuts show the letters of the keyboard
+  that is in use.
+- On Windows, the hidden `._` files on a disk that was used on a Mac are no
+  longer taken for songs.
+- On Windows, waiting for the shortcut of the quick search no longer wakes the
+  processor 25 times a second.
+- In German the space bar is called "Leertaste" in the shortcuts.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

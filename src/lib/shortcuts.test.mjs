@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, defaultGlobalSearch, findShortcutAction, formatShortcut, menuAccelerator, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, defaultGlobalSearch, findShortcutAction, formatShortcut, menuAccelerator, readKeyboard, resolveShortcuts, shortcutFromEvent, validateShortcut, validateShortcuts, validGlobalSearch } from './shortcuts.ts';
 
 const key = (code, modifiers = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...modifiers });
 
@@ -60,11 +60,11 @@ test('conflicts identify the action to resolve, while several disabled actions a
 });
 
 test('display labels remove DOM prefixes and distinguish numpad codes', () => {
-  assert.equal(formatShortcut('Ctrl+Shift+KeyP'), 'Ctrl + Shift + P');
-  assert.equal(formatShortcut('Ctrl+ArrowLeft'), 'Ctrl + ←');
-  assert.equal(formatShortcut('Alt+Digit1'), 'Alt + 1');
-  assert.equal(formatShortcut('Numpad1'), 'Num 1');
-  assert.equal(formatShortcut(''), '');
+  assert.equal(formatShortcut('Ctrl+Shift+KeyP', 'Space'), 'Ctrl + Shift + P');
+  assert.equal(formatShortcut('Ctrl+ArrowLeft', 'Space'), 'Ctrl + ←');
+  assert.equal(formatShortcut('Alt+Digit1', 'Space'), 'Alt + 1');
+  assert.equal(formatShortcut('Numpad1', 'Space'), 'Num 1');
+  assert.equal(formatShortcut('', 'Space'), '');
 });
 
 test('on a Mac, Cmd takes the place of Ctrl', () => {
@@ -77,11 +77,11 @@ test('on a Mac, Cmd takes the place of Ctrl', () => {
 });
 
 test('on a Mac, shortcuts are shown with the signs of its menus', () => {
-  assert.equal(formatShortcut('Ctrl+Shift+KeyO', true), '⇧⌘O');
-  assert.equal(formatShortcut('Ctrl+Alt+KeyU', true), '⌥⌘U');
-  assert.equal(formatShortcut('Ctrl+ArrowLeft', true), '⌘←');
-  assert.equal(formatShortcut('Space', true), 'Space');
-  assert.equal(formatShortcut('', true), '');
+  assert.equal(formatShortcut('Ctrl+Shift+KeyO', 'Space', true), '⇧⌘O');
+  assert.equal(formatShortcut('Ctrl+Alt+KeyU', 'Space', true), '⌥⌘U');
+  assert.equal(formatShortcut('Ctrl+ArrowLeft', 'Space', true), '⌘←');
+  assert.equal(formatShortcut('Ctrl+Space', 'Leertaste', true), '⌘Leertaste');
+  assert.equal(formatShortcut('', 'Space', true), '');
 });
 
 test('on a Mac, what the system and its menus use cannot be assigned', () => {
@@ -119,4 +119,21 @@ test('a shortcut for every program leaves the others their keys', () => {
     // With Alt a Mac types signs such as @, [ and |.
     for (const binding of ['Alt+KeyL', 'Alt+Shift+KeyL', 'Alt+Digit5', 'Alt+Comma']) assert.equal(validGlobalSearch(binding, mac), !mac, binding);
   }
+});
+
+test('the space bar has the name it has in the language of the app', () => {
+  assert.equal(formatShortcut('Ctrl+Alt+Space', 'Leertaste'), 'Ctrl + Alt + Leertaste');
+  assert.equal(formatShortcut('Space', 'Leertaste'), 'Leertaste');
+});
+
+test('shortcuts show what is on the keys of this keyboard', async () => {
+  const layout = signs => ({ getLayoutMap: async () => new Map(Object.entries(signs)) });
+  await readKeyboard(undefined);
+  await readKeyboard({ getLayoutMap: () => Promise.reject(new Error('not allowed')) });
+  assert.equal(formatShortcut('Ctrl+Alt+KeyY', 'Space'), 'Ctrl + Alt + Y');
+  await readKeyboard(layout({ KeyY: 'z', KeyZ: 'y', KeyM: ',', BracketLeft: 'ü', KeyA: 'a' }));
+  assert.equal(formatShortcut('Ctrl+Alt+KeyY', 'Space'), 'Ctrl + Alt + Z');
+  assert.equal(formatShortcut('Ctrl+Alt+KeyZ', 'Space'), 'Ctrl + Alt + Y');
+  assert.equal(formatShortcut('Ctrl+KeyM', 'Space'), 'Ctrl + M');
+  await readKeyboard(layout({ KeyY: 'y', KeyZ: 'z' }));
 });

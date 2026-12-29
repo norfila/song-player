@@ -1,6 +1,6 @@
 # Song Player
 
-Local audio player for Windows, macOS and Linux, version **0.6.0**. Tauri 2 and
+Local audio player for Windows, macOS and Linux, version **0.7.0**. Tauri 2 and
 React provide the interface; Rust manages playback, library, playlists and
 queues. Native audio output is handled by libmpv. Audio files stay where they
 are stored.

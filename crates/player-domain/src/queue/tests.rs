@@ -558,3 +558,123 @@ fn sanitize_removes_dangling_references_and_invalid_positions() {
     assert_eq!(session.upcoming.len(), 1);
     assert!(session.history.is_empty());
 }
+
+fn numbers(entries: &[QueueEntry]) -> Vec<u32> {
+    entries
+        .iter()
+        .map(|entry| entry.track.track_number.unwrap())
+        .collect()
+}
+
+/// Every row to every place, in every state of the queue: exactly this row moves.
+#[test]
+fn moving_a_row_changes_only_its_place_in_what_is_seen() {
+    let played = |mode: PlayOrder, songs: usize| {
+        let mut session = populated(6);
+        session.set_order(mode);
+        for _ in 0..songs {
+            session.next(true);
+        }
+        session
+    };
+    let mut states: Vec<(String, Session)> = Vec::new();
+    for mode in [
+        PlayOrder::Manual,
+        PlayOrder::Title,
+        PlayOrder::ShuffleTracks,
+        PlayOrder::ShuffleAlbums,
+    ] {
+        for songs in [0, 1, 3, 6, 7] {
+            states.push((format!("{mode:?} after {songs}"), played(mode, songs)));
+        }
+        let mut back = played(mode, 4);
+        back.previous();
+        back.previous();
+        states.push((format!("{mode:?} gone back"), back));
+        let mut next = played(mode, 3);
+        next.enqueue_next(vec![track(8), track(9)]);
+        states.push((format!("{mode:?} with songs put next"), next));
+        let mut skipped = played(mode, 1);
+        let id = skipped.snapshot().entries[4].id.clone();
+        skipped.play_entry(&id);
+        states.push((format!("{mode:?} with skipped songs"), skipped));
+        let mut ended = played(mode, 7);
+        ended.append(vec![track(8), track(9)]);
+        states.push((format!("{mode:?} ended, then added to"), ended));
+        let mut again = played(mode, 5);
+        again.repeat = RepeatMode::All;
+        for _ in 0..4 {
+            again.next(true);
+        }
+        states.push((format!("{mode:?} in its second pass"), again));
+    }
+    for (name, state) in states {
+        let seen = state.snapshot();
+        let count = seen.entries.len();
+        for from in 0..count {
+            for to in 0..count {
+                let mut expected = seen.entries.clone();
+                let row = expected.remove(from);
+                let before = expected.get(to).map(|entry| entry.id.clone());
+                expected.insert(to, row.clone());
+                let mut session = state.clone();
+                session.position = 10.0;
+                session.move_entry(&row.id, before.as_deref());
+                let case = format!("{name}: {from} to {to}");
+                let result = session.snapshot();
+                assert_eq!(numbers(&result.entries), numbers(&expected), "{case}");
+                assert_eq!(result.current_entry_id, seen.current_entry_id, "{case}");
+                assert_eq!(session.position, 10.0, "{case}");
+                session.sanitize();
+                assert_eq!(
+                    numbers(&session.snapshot().entries),
+                    numbers(&expected),
+                    "{case}, opened again"
+                );
+                // What stands below the current song is what is played.
+                if let Some(current) = &seen.current_entry_id {
+                    let place = expected
+                        .iter()
+                        .position(|entry| &entry.id == current)
+                        .unwrap();
+                    session.repeat = RepeatMode::Off;
+                    assert_eq!(
+                        numbers(&drain(&mut session)),
+                        numbers(&expected[place + 1..]),
+                        "{case}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_passed_song_can_be_moved_among_the_passed_and_back_into_what_comes() {
+    let mut session = populated(5);
+    for _ in 0..3 {
+        session.next(true);
+    }
+    let rows = session.snapshot().entries;
+    session.move_entry(&rows[0].id, Some(&rows[2].id));
+    assert_eq!(numbers(&session.snapshot().entries), vec![2, 1, 3, 4, 5]);
+    assert_eq!(session.previous().unwrap().id, rows[0].id);
+    session.next(true);
+    session.move_entry(&rows[1].id, Some(&rows[4].id));
+    assert_eq!(numbers(&session.snapshot().entries), vec![1, 3, 4, 2, 5]);
+    assert_eq!(numbers(&drain(&mut session)), vec![4, 2, 5]);
+}
+
+#[test]
+fn a_random_order_stays_on_and_only_the_moved_song_changes_its_place() {
+    let mut session = populated(8);
+    session.set_shuffle(true);
+    session.next(true);
+    let rows = session.snapshot().entries;
+    session.move_entry(&rows[6].id, Some(&rows[2].id));
+    assert_eq!(session.order_mode, PlayOrder::ShuffleTracks);
+    let mut expected = rows.clone();
+    let row = expected.remove(6);
+    expected.insert(2, row);
+    assert_eq!(numbers(&session.snapshot().entries), numbers(&expected));
+}

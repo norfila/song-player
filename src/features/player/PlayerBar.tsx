@@ -3,6 +3,7 @@ import { Info, Maximize2 } from 'lucide-react';
 import type { AppSnapshot, PlayerCommand, Track } from '../../lib/backend/types';
 import { Cover } from '../../components/Cover';
 import { SeekControl, TransportControls, VolumeControl } from './PlayerControls';
+import { seekbarLook } from '../../lib/waveform';
 import './player.css';
 
 export interface PlayerBarProps {
@@ -28,7 +29,7 @@ export function PlayerBar({ snapshot, onCommand, onInfo, onExpand }: PlayerBarPr
     </div>
     <div className="playback-center">
       <TransportControls snapshot={snapshot} onCommand={onCommand} />
-      <SeekControl playback={snapshot.playback} hasTrack={!!track} onCommand={onCommand} variant={snapshot.settings.seekbarStyle} />
+      <SeekControl playback={snapshot.playback} hasTrack={!!track} onCommand={onCommand} look={seekbarLook(snapshot.settings)} />
     </div>
     <div className="playerbar-tools">
       <VolumeControl playback={snapshot.playback} onCommand={onCommand} />

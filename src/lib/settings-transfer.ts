@@ -20,7 +20,7 @@ export interface SettingsDocument {
     appearance?: AppearanceSettings;
     audio?: { volume: number; muted: boolean; replayGain: boolean; loudnessNormalization: boolean; equalizer?: EqualizerSettings; gainGrouping?: GainGrouping };
     shortcuts?: Record<string, string>;
-    layout?: { panelWidths: { sidebar: number; queue: number }; seekbarStyle?: 'line' | 'waveform' };
+    layout?: { panelWidths: { sidebar: number; queue: number }; seekbarStyle?: 'line' | 'waveform'; waveformShape?: 'bars' | 'smooth' };
     device?: { outputDevice: string; globalSearch?: GlobalSearchSettings };
     library?: { folders: string[] };
   };
@@ -62,7 +62,7 @@ export function parseSettingsDocument(value: unknown, mac = isMac): SettingsDocu
   }
   if (sections.layout !== undefined) {
     const item = sections.layout;
-    if (!object(item) || !keysOnly(item, ['panelWidths', 'seekbarStyle']) || (item.seekbarStyle !== undefined && item.seekbarStyle !== 'line' && item.seekbarStyle !== 'waveform') || !object(item.panelWidths) || !keysOnly(item.panelWidths, ['sidebar', 'queue']) || (item.panelWidths.sidebar !== SIDEBAR_ICONS && !bounded(item.panelWidths.sidebar, 160, 360)) || !bounded(item.panelWidths.queue, 240, 560)) return invalid();
+    if (!object(item) || !keysOnly(item, ['panelWidths', 'seekbarStyle', 'waveformShape']) || (item.seekbarStyle !== undefined && item.seekbarStyle !== 'line' && item.seekbarStyle !== 'waveform') || (item.waveformShape !== undefined && item.waveformShape !== 'bars' && item.waveformShape !== 'smooth') || !object(item.panelWidths) || !keysOnly(item.panelWidths, ['sidebar', 'queue']) || (item.panelWidths.sidebar !== SIDEBAR_ICONS && !bounded(item.panelWidths.sidebar, 160, 360)) || !bounded(item.panelWidths.queue, 240, 560)) return invalid();
   }
   if (sections.device !== undefined) {
     const item = sections.device;

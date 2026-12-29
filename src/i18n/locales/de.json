@@ -184,6 +184,8 @@
     "emptyList": "Keine Titel in dieser Wiedergabeliste",
     "emptyListDescription": "Füge Titel über das Menü in deiner Bibliothek hinzu.",
     "removeTrack": "Aus Wiedergabeliste entfernen",
+    "removeTracks_one": "{{count}} Titel aus Wiedergabeliste entfernen",
+    "removeTracks_other": "{{count}} Titel aus Wiedergabeliste entfernen",
     "export": "Als M3U8 exportieren",
     "rename": "Wiedergabeliste umbenennen",
     "delete": "Wiedergabeliste löschen",
@@ -249,8 +251,8 @@
     "resizeQueue": "Breite der aktiven Warteschlange ändern",
     "playerDisplay": "Player",
     "seekbar": "Fortschrittsleiste",
-    "seekbarDescription": "Wie der Wiedergabefortschritt im Player und in „Jetzt läuft“ angezeigt wird. Die Wellenform wird pro Titel einmal aus der Datei gelesen.",
     "seekbarLine": "Linie",
+    "seekbarBars": "Balken",
     "seekbarWaveform": "Wellenform"
   },
   "details": {

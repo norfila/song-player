@@ -1,7 +1,7 @@
 use super::{lock_player, HostState};
 use player_application::{AppError, AppResult, GainGrouping, LoudnessValue, PlayerCommand};
 use player_domain::Track;
-use player_infrastructure::{write_gain_tags, AudioTools};
+use player_infrastructure::{write_gain_tags, AudioTools, Waveform};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, HashSet},
@@ -438,7 +438,7 @@ pub(super) fn start_audio_export(
 }
 
 #[tauri::command]
-pub(super) async fn get_audio_waveform(app: AppHandle, track_id: String) -> AppResult<Vec<f64>> {
+pub(super) async fn get_audio_waveform(app: AppHandle, track_id: String) -> AppResult<Waveform> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<HostState>();
         let song = track(&state, &track_id)?;

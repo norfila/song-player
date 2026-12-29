@@ -11,7 +11,7 @@ mod store;
 #[cfg(test)]
 mod test_sounds;
 
-pub use audio_tools::{write_gain_tags, AudioTools, GainResult, FFMPEG_WINDOWS_SHA256};
+pub use audio_tools::{write_gain_tags, AudioTools, GainResult, Waveform, FFMPEG_WINDOWS_SHA256};
 pub use error::InfraError;
 pub use mpv::{AudioDevice, EngineEvent, MpvEngine, SongLoudness};
 pub use playlist::{read_m3u8, write_m3u8};

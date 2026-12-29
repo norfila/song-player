@@ -25,7 +25,7 @@ export function PlaylistMembershipDialog({ tracks, playlists, onSave, onCreate, 
   };
   const results = playlists.filter(list => searchText(list.name).includes(searchText(query.trim())));
   return <Dialog title={t('workspace.membership')} onClose={() => { if (!busy) onClose(); }} className="membership-dialog">
-    <div className="expansion-dialog-heading"><div><h2>{t('workspace.membership')}</h2><p>{t('workspace.membershipHint', { count: tracks.length })}</p></div><button className="icon-button" aria-label={t('app.close')} disabled={busy} onClick={onClose}><X size={20} /></button></div>
+    <div className="expansion-dialog-heading"><h2>{t('workspace.membership')}</h2><button className="icon-button" aria-label={t('app.close')} disabled={busy} onClick={onClose}><X size={20} /></button></div>
     <div className="expansion-search"><Search size={18} /><input data-autofocus value={query} autoCorrect="off" onChange={event => setQuery(event.target.value)} placeholder={t('workspace.searchPlaylists')} aria-label={t('workspace.searchPlaylists')} /></div>
     <div className="membership-results">{results.map(list => {
       const state = choices[list.id] ?? membership(list);

@@ -1,5 +1,18 @@
 import type { AppSnapshot, Playback } from './backend/types';
 
+/** Where the picked rows of a list stand in the playlist itself. The list can be sorted or searched, and a song can be in it more than once. */
+export function playlistPositions(playlistIds: readonly string[], shownIds: readonly string[], rows: Iterable<number>): number[] {
+  const picked = new Set(rows);
+  const places = new Map<string, number[]>();
+  playlistIds.forEach((id, position) => { const known = places.get(id); if (known) known.push(position); else places.set(id, [position]); });
+  const positions: number[] = [];
+  shownIds.forEach((id, row) => {
+    const position = places.get(id)?.shift();
+    if (position !== undefined && picked.has(row)) positions.push(position);
+  });
+  return positions;
+}
+
 /** Structural state and playback events have independent monotonic clocks. */
 export function mergeSnapshot(previous: AppSnapshot | null, incoming: AppSnapshot): AppSnapshot {
   if (!previous) return incoming;

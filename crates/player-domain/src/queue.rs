@@ -289,25 +289,92 @@ impl Session {
         }
     }
 
-    /// Reorders the manual base queue and the unplayed remainder. Entries already
-    /// heard remain in the playback history. Moving before `None` means append.
+    /// Moves one row of the displayed queue; every other row stays where it is seen, and
+    /// the current song goes on. Rows above the current one count as passed, the ones below
+    /// it are played next. Moving before `None` means to the end. A random order stays on;
+    /// a sorted queue becomes a manual one in the order that is seen.
     pub fn move_entry(&mut self, id: &str, before: Option<&str>) {
         if before == Some(id) || before.is_some_and(|other| self.entry(other).is_none()) {
             return;
         }
-        let Some(from) = self.entries.iter().position(|entry| entry.id == id) else {
+        let mut order: Vec<String> = self
+            .snapshot()
+            .entries
+            .into_iter()
+            .map(|entry| entry.id)
+            .collect();
+        let Some(from) = order.iter().position(|other| other == id) else {
             return;
         };
-        let entry = self.entries.remove(from);
+        let pending: HashSet<String> = self
+            .upcoming
+            .iter()
+            .chain(&self.forward_history)
+            .cloned()
+            .collect();
+        let passed_before: Vec<String> = order
+            .iter()
+            .filter(|other| {
+                !pending.contains(*other) && Some(*other) != self.current_entry_id.as_ref()
+            })
+            .cloned()
+            .collect();
+        let moved = order.remove(from);
         let destination = before
-            .and_then(|other| self.entries.iter().position(|entry| entry.id == other))
-            .unwrap_or(self.entries.len());
-        self.entries.insert(destination, entry);
-        self.order_mode = PlayOrder::Manual;
+            .and_then(|other| order.iter().position(|id| id == other))
+            .unwrap_or(order.len());
+        order.insert(destination, moved);
+
+        let (passed, upcoming) = match &self.current_entry_id {
+            Some(current) => {
+                let index = order.iter().position(|id| id == current).unwrap_or(0);
+                (order[..index].to_vec(), order[index + 1..].to_vec())
+            }
+            None => {
+                // Nothing plays: the moved row belongs to the rows it was put between.
+                let mut start = order
+                    .iter()
+                    .position(|other| other != id && pending.contains(other))
+                    .unwrap_or(order.len());
+                if start > 0 && order[start - 1] == id && pending.contains(id) {
+                    start -= 1;
+                }
+                (order[..start].to_vec(), order[start..].to_vec())
+            }
+        };
+        if passed != passed_before {
+            self.history = passed;
+        }
+        self.forward_history.clear();
+        // Songs that were put next stay in front when the rest is sorted anew, together
+        // with a row that was put between them.
+        let first = upcoming
+            .iter()
+            .rposition(|other| other != id && self.priority.contains(other))
+            .map_or(0, |last| last + 1);
+        self.priority = upcoming[..first].to_vec();
+        self.upcoming = upcoming;
+
+        if is_shuffle(self.order_mode) {
+            // The order that comes back without shuffle gets the same move.
+            if let Some(from) = self.entries.iter().position(|entry| entry.id == id) {
+                let entry = self.entries.remove(from);
+                let destination = before
+                    .and_then(|other| self.entries.iter().position(|entry| entry.id == other))
+                    .unwrap_or(self.entries.len());
+                self.entries.insert(destination, entry);
+            }
+        } else {
+            let places: HashMap<&str, usize> = order
+                .iter()
+                .enumerate()
+                .map(|(index, id)| (id.as_str(), index))
+                .collect();
+            self.entries
+                .sort_by_key(|entry| places.get(entry.id.as_str()).copied());
+            self.order_mode = PlayOrder::Manual;
+        }
         self.unshuffled_order = PlayOrder::Manual;
-        // Dragging a prioritized row explicitly changes its position.
-        self.priority.retain(|entry_id| entry_id != id);
-        self.reorder_upcoming();
     }
 
     pub fn set_order(&mut self, order: PlayOrder) {

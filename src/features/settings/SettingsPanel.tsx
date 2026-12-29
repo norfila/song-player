@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle, AudioLines, BarChart3, CheckCircle2, ChevronRight, Database, Folder, FolderOpen, Info, Keyboard, Palette, Plus, RefreshCw, Search, Settings2, X } from 'lucide-react';
 import { Select } from '../../components/Select';
 import { ShortcutEditor } from './ShortcutEditor';
+import { seekbarLook } from '../../lib/waveform';
 import { api, isDesktop } from '../../lib/backend';
 import type { DefaultAppStatus } from '../../lib/backend';
 import type { AppSnapshot, AudioDevice, PlayerCommand } from '../../lib/backend/types';
@@ -134,7 +135,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
 
   const entries = useMemo<SearchEntry[]>(() => {
     const entry = (id: string, entryCategory: Category, title: string, description: string, keyword: string, focusSelector?: string): SearchEntry => ({
-      id, category: entryCategory, title: t(title, platform), description: t(description, platform), keywords: t(`settingsNav.keywords.${keyword}`, platform), focusSelector,
+      id, category: entryCategory, title: t(title, platform), description: description && t(description, platform), keywords: t(`settingsNav.keywords.${keyword}`, platform), focusSelector,
     });
     return [
       entry('language', 'general', 'settings.language', 'settings.languageDescription', 'language'),
@@ -144,7 +145,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
       entry('appearance-customize', 'appearance', 'settingsNav.find.customize', 'settingsNav.find.customizeDescription', 'customize'),
       entry('appearance-typography', 'appearance', 'settingsNav.find.typography', 'settingsNav.find.typographyDescription', 'typography'),
       entry('appearance-files', 'appearance', 'settingsNav.find.themeFiles', 'settingsNav.find.themeFilesDescription', 'themeFiles'),
-      entry('seekbar', 'appearance', 'settings.seekbar', 'settings.seekbarDescription', 'seekbar'),
+      entry('seekbar', 'appearance', 'settings.seekbar', '', 'seekbar'),
       entry('output-device', 'audio', 'settings.output', 'settings.outputDescription', 'output'),
       entry('normalization', 'audio', 'features.loudness.dynamics', 'features.loudness.dynamicsHint', 'normalization'),
       entry('replaygain', 'audio', 'features.loudness.title', 'features.loudness.description', 'replaygain'),
@@ -212,7 +213,7 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
           <h2 className="settings-category-heading" id="settings-search-heading">{t('settingsNav.searchResults')}</h2>
           <p className="settings-category-description" role="status">{t('settingsNav.resultCount', { count: results.length })}</p>
           {results.length > 0 ? <div className="settings-results-list">{results.map((entry, index) => <button className="settings-search-result" type="button" key={`${entry.id}-${index}`} onClick={() => openResult(entry)}>
-            <span><small>{t('settings.title')}<ChevronRight size={10} aria-hidden="true" />{t(`settingsNav.categories.${entry.category}`)}</small><strong>{entry.title}</strong><span>{entry.description}</span></span>
+            <span><small>{t('settings.title')}<ChevronRight size={10} aria-hidden="true" />{t(`settingsNav.categories.${entry.category}`)}</small><strong>{entry.title}</strong>{entry.description && <span>{entry.description}</span>}</span>
             <ChevronRight size={16} aria-hidden="true" />
           </button>)}</div> : <div className="settings-search-empty"><Search size={28} /><p>{t('settingsNav.noResults')}</p><span>{t('settingsNav.noResultsHint')}</span></div>}
         </section>}
@@ -243,14 +244,15 @@ export function SettingsPanel({ snapshot, onCommand: command, onRun: run, onSnap
           {category === 'appearance' && <><div data-setting-id="appearance" tabIndex={-1} className={`settings-external-panel${highlighted === 'appearance' ? ' setting-search-highlight' : ''}`}>{appearancePanel}</div>
             <SettingsSection title={t('settings.playerDisplay')}>
               <div {...anchorProps('seekbar')}>
-                <div><label htmlFor="seekbar-style">{t('settings.seekbar')}</label><p>{t('settings.seekbarDescription')}</p></div>
+                <div><label htmlFor="seekbar-style">{t('settings.seekbar')}</label></div>
                 <Select id="seekbar-style" className="input-select" label={t('settings.seekbar')}
-                  value={snapshot.settings.seekbarStyle ?? 'line'}
-                  options={[{ value: 'line', label: t('settings.seekbarLine') }, { value: 'waveform', label: t('settings.seekbarWaveform') }]}
-                  onChange={style => {
-                    const value = style === 'waveform' ? 'waveform' : 'line';
-                    if (isDesktop) void command({ type: 'set_seekbar_style', style: value });
-                    else setSnapshot({ ...snapshot, settings: { ...snapshot.settings, seekbarStyle: value } });
+                  value={seekbarLook(snapshot.settings)}
+                  options={[{ value: 'line', label: t('settings.seekbarLine') }, { value: 'bars', label: t('settings.seekbarBars') }, { value: 'smooth', label: t('settings.seekbarWaveform') }]}
+                  onChange={look => {
+                    const style = look === 'line' ? 'line' : 'waveform';
+                    const shape = look === 'bars' || look === 'smooth' ? look : undefined;
+                    if (isDesktop) void command({ type: 'set_seekbar_style', style, shape });
+                    else setSnapshot({ ...snapshot, settings: { ...snapshot.settings, seekbarStyle: style, waveformShape: shape ?? snapshot.settings.waveformShape } });
                   }} />
               </div>
             </SettingsSection></>}

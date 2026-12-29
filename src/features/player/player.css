@@ -80,17 +80,22 @@
 
 .now-header-actions { display:flex; align-items:center; gap:10px; }
 .now-header-actions .context-menu { right:0; min-width:245px; }
-/* Waveform seek bar: two identical bar layers, the played one clipped to the progress. */
-.waveform-seek { --wave-height: 20px; position: relative; flex: 1; min-width: 0; height: var(--wave-height); }
-.waveform-layer { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; pointer-events: none; }
-.waveform-layer > i { flex: 1; min-width: 1px; height: calc(var(--bar) * 100%); border-radius: 2px; background: var(--surface-hover); transition: height .35s ease-out; }
+/* Waveform seek bar: the same picture twice, the played one clipped to the progress. Each is bars, or three smooth shapes: the whole song, its middle and treble, its treble. */
+.waveform-seek { --wave-height: 28px; position: relative; flex: 1; min-width: 0; height: var(--wave-height); }
+.waveform-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: color-mix(in srgb, var(--text) 42%, transparent); }
+.waveform-layer > path { fill: currentColor; fill-opacity: .38; transform-origin: 50% 50%; animation: waveform-in .35s ease-out; }
+.waveform-layer > path:nth-child(2) { fill-opacity: .5; }
+.waveform-layer > path:nth-child(3) { fill-opacity: .9; }
+.waveform-seek.is-bars .waveform-layer > path { fill-opacity: 1; }
+.waveform-seek.is-bars .waveform-rest { color: color-mix(in srgb, var(--text) 28%, transparent); }
+@keyframes waveform-in { from { transform: scaleY(.1); } }
 .waveform-played { clip-path: inset(0 calc(100% - var(--progress)) 0 0); }
-.waveform-played > i { background: var(--accent); }
-.waveform-seek.is-loading .waveform-layer > i { opacity: .6; }
+.waveform-played { color: var(--accent); }
+.waveform-seek.is-loading .waveform-layer > path { fill-opacity: .7; animation: none; }
 .waveform-playhead { position: absolute; top: -2px; bottom: -2px; left: var(--progress); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity .15s; pointer-events: none; }
 .waveform-seek:hover .waveform-playhead, .waveform-seek:focus-within .waveform-playhead { opacity: 1; }
 .waveform-seek > input[type='range'] { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border-radius: 0; }
 .waveform-seek > input[type='range']::-webkit-slider-thumb { opacity: 0 !important; }
 .waveform-seek > input[type='range']::-moz-range-thumb { opacity: 0; }
 .waveform-seek > input[type='range']:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-.now-page-controls .waveform-seek { --wave-height: 40px; }
+.now-page-controls .waveform-seek { --wave-height: 52px; }

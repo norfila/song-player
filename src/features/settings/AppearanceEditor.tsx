@@ -84,13 +84,6 @@ export function AppearanceEditor({ value, onChange, onPreview, onImport, onExpor
   const themeName = (theme: ThemeDefinition) => BUILTIN_THEMES.some(builtin => builtin.id === theme.id) ? t(`appearance.presets.${theme.id}`) : theme.name;
 
   return <div className="appearance-editor">
-    <div className="appearance-intro"><p>{t('appearance.previewShort')}</p>
-      <div className="appearance-file-actions" data-setting-id="appearance-files" tabIndex={-1}>
-        {onImport && <button type="button" className="button secondary" disabled={busy || draft.customThemes.length >= 32} onClick={() => void importTheme()}><Upload size={14} />{t('appearance.import')}</button>}
-        {onExport && <button type="button" className="button secondary" disabled={busy || !valid} onClick={() => void exportTheme()}><Download size={14} />{t('appearance.export')}</button>}
-      </div>
-    </div>
-    {error && <p className="appearance-error" role="alert">{error}</p>}
     <div className="theme-presets" role="group" aria-label={t('appearance.choose')} data-setting-id="appearance-presets" tabIndex={-1}>
       {[...BUILTIN_THEMES, ...draft.customThemes].map(theme => <button type="button" key={theme.id} disabled={busy}
         className={`theme-preset ${theme.id === draft.activeThemeId ? 'selected' : ''}`} aria-pressed={theme.id === draft.activeThemeId}
@@ -100,41 +93,51 @@ export function AppearanceEditor({ value, onChange, onPreview, onImport, onExpor
         </span><span className="theme-preset-name">{themeName(theme)}{theme.id === draft.activeThemeId && <Check size={16} />}</span>
       </button>)}
     </div>
-    <div className="theme-editor-heading" data-setting-id="appearance-customize" tabIndex={-1}><div><h3>{custom ? t('appearance.customize') : themeName(selected)}</h3><p>{custom ? t('appearance.previewHint') : t('appearance.builtinHint')}</p></div>
-      <div className="theme-editor-actions">
-        {custom && <button type="button" className="button quiet" disabled={busy} onClick={reset}><RotateCcw size={14} />{t('appearance.reset')}</button>}
-        <button type="button" className="button secondary" disabled={busy || !valid || draft.customThemes.length >= 32} onClick={duplicate}><Copy size={14} />{t('appearance.duplicate')}</button>
+    {error && <p className="appearance-error" role="alert">{error}</p>}
+    {/* The search of the settings opens this when it leads to something inside. */}
+    <details className="theme-customize tool-advanced"><summary>{t('appearance.customize')}</summary>
+      <div className="appearance-intro"><p>{t('appearance.previewShort')}</p>
+        <div className="appearance-file-actions" data-setting-id="appearance-files" tabIndex={-1}>
+          {onImport && <button type="button" className="button secondary" disabled={busy || draft.customThemes.length >= 32} onClick={() => void importTheme()}><Upload size={14} />{t('appearance.import')}</button>}
+          {onExport && <button type="button" className="button secondary" disabled={busy || !valid} onClick={() => void exportTheme()}><Download size={14} />{t('appearance.export')}</button>}
+        </div>
       </div>
-    </div>
-    {custom && <div className="theme-name-row"><label htmlFor={`${id}-name`}>{t('appearance.name')}</label><input id={`${id}-name`} value={selected.name} maxLength={80} autoCorrect="off" disabled={busy} onChange={event => update({ name: event.target.value })} />
-      <button type="button" className="icon-button danger" disabled={busy} aria-label={t('appearance.delete')} title={t('appearance.delete')}
-        onClick={() => setDraft(current => ({ activeThemeId: selected.base, customThemes: current.customThemes.filter(theme => theme.id !== selected.id) }))}><Trash2 size={16} /></button>
-    </div>}
-    <fieldset className="theme-fields" disabled={busy || !custom}>
-      <legend>{t('appearance.colorsTitle')}</legend>
-      <div className="theme-color-grid">{THEME_COLOR_KEYS.map(key => <div className="theme-color-field" key={key}>
-        <label htmlFor={`${id}-${key}-text`}>{t(`appearance.colors.${key}`)}</label><div className="theme-color-inputs">
-          <input type="color" aria-label={t('appearance.pickColor', { name: t(`appearance.colors.${key}`) })} value={/^#[0-9a-f]{6}$/i.test(selected.colors[key]) ? selected.colors[key] : '#000000'}
-            onChange={event => update({ colors: { ...selected.colors, [key]: event.target.value.toUpperCase() } })} />
-          <input id={`${id}-${key}-text`} type="text" value={selected.colors[key]} maxLength={7} spellCheck={false} autoComplete="off" autoCorrect="off"
-            aria-invalid={!/^#[0-9a-f]{6}$/i.test(selected.colors[key])} onChange={event => update({ colors: { ...selected.colors, [key]: event.target.value.toUpperCase() } })} />
-        </div></div>)}</div>
-    </fieldset>
-    <fieldset className="theme-fields" disabled={busy || !custom} data-setting-id="appearance-typography" tabIndex={-1}><legend>{t('appearance.layoutTitle')}</legend>
-      <div className="theme-layout-field"><label htmlFor={`${id}-font`}>{t('appearance.font')}</label>
-        <Select id={`${id}-font`} value={selected.fontFamily} disabled={busy || !custom} label={t('appearance.font')}
-          options={['system', 'sans', 'serif', 'mono'].map(font => ({ value: font, label: t(`appearance.fonts.${font}`) }))}
-          onChange={fontFamily => update({ fontFamily: fontFamily as ThemeDefinition['fontFamily'] })} />
+      <div className="theme-editor-heading" data-setting-id="appearance-customize" tabIndex={-1}><div><h3>{themeName(selected)}</h3><p>{custom ? t('appearance.previewHint') : t('appearance.builtinHint')}</p></div>
+        <div className="theme-editor-actions">
+          {custom && <button type="button" className="button quiet" disabled={busy} onClick={reset}><RotateCcw size={14} />{t('appearance.reset')}</button>}
+          <button type="button" className="button secondary" disabled={busy || !valid || draft.customThemes.length >= 32} onClick={duplicate}><Copy size={14} />{t('appearance.duplicate')}</button>
+        </div>
       </div>
-      {(['fontScale', 'radius', 'spacing', 'shadows'] as const).map(key => {
-        const limits = key === 'fontScale' ? [.85, 1.3] : key === 'radius' ? [0, 20] : key === 'spacing' ? [.8, 1.3] : [0, 1];
-        const output = key === 'radius' ? `${selected[key]} px` : `${Math.round(selected[key] * 100)}%`;
-        return <div className="theme-layout-field" key={key}><label htmlFor={`${id}-${key}`}>{t(`appearance.${key}`)}</label>
-          <div className="theme-range-control"><input id={`${id}-${key}`} type="range" {...focusOnClick} min={limits[0]} max={limits[1]} step="any" value={selected[key]} aria-valuetext={output}
-            onChange={event => update({ [key]: Number(event.target.value) })} /><output htmlFor={`${id}-${key}`}>{output}</output></div>
-        </div>;
-      })}
-    </fieldset>
+      {custom && <div className="theme-name-row"><label htmlFor={`${id}-name`}>{t('appearance.name')}</label><input id={`${id}-name`} value={selected.name} maxLength={80} autoCorrect="off" disabled={busy} onChange={event => update({ name: event.target.value })} />
+        <button type="button" className="icon-button danger" disabled={busy} aria-label={t('appearance.delete')} title={t('appearance.delete')}
+          onClick={() => setDraft(current => ({ activeThemeId: selected.base, customThemes: current.customThemes.filter(theme => theme.id !== selected.id) }))}><Trash2 size={16} /></button>
+      </div>}
+      <fieldset className="theme-fields" disabled={busy || !custom}>
+        <legend>{t('appearance.colorsTitle')}</legend>
+        <div className="theme-color-grid">{THEME_COLOR_KEYS.map(key => <div className="theme-color-field" key={key}>
+          <label htmlFor={`${id}-${key}-text`}>{t(`appearance.colors.${key}`)}</label><div className="theme-color-inputs">
+            <input type="color" aria-label={t('appearance.pickColor', { name: t(`appearance.colors.${key}`) })} value={/^#[0-9a-f]{6}$/i.test(selected.colors[key]) ? selected.colors[key] : '#000000'}
+              onChange={event => update({ colors: { ...selected.colors, [key]: event.target.value.toUpperCase() } })} />
+            <input id={`${id}-${key}-text`} type="text" value={selected.colors[key]} maxLength={7} spellCheck={false} autoComplete="off" autoCorrect="off"
+              aria-invalid={!/^#[0-9a-f]{6}$/i.test(selected.colors[key])} onChange={event => update({ colors: { ...selected.colors, [key]: event.target.value.toUpperCase() } })} />
+          </div></div>)}</div>
+      </fieldset>
+      <fieldset className="theme-fields" disabled={busy || !custom} data-setting-id="appearance-typography" tabIndex={-1}><legend>{t('appearance.layoutTitle')}</legend>
+        <div className="theme-layout-field"><label htmlFor={`${id}-font`}>{t('appearance.font')}</label>
+          <Select id={`${id}-font`} value={selected.fontFamily} disabled={busy || !custom} label={t('appearance.font')}
+            options={['system', 'sans', 'serif', 'mono'].map(font => ({ value: font, label: t(`appearance.fonts.${font}`) }))}
+            onChange={fontFamily => update({ fontFamily: fontFamily as ThemeDefinition['fontFamily'] })} />
+        </div>
+        {(['fontScale', 'radius', 'spacing', 'shadows'] as const).map(key => {
+          const limits = key === 'fontScale' ? [.85, 1.3] : key === 'radius' ? [0, 20] : key === 'spacing' ? [.8, 1.3] : [0, 1];
+          const output = key === 'radius' ? `${selected[key]} px` : `${Math.round(selected[key] * 100)}%`;
+          return <div className="theme-layout-field" key={key}><label htmlFor={`${id}-${key}`}>{t(`appearance.${key}`)}</label>
+            <div className="theme-range-control"><input id={`${id}-${key}`} type="range" {...focusOnClick} min={limits[0]} max={limits[1]} step="any" value={selected[key]} aria-valuetext={output}
+              onChange={event => update({ [key]: Number(event.target.value) })} /><output htmlFor={`${id}-${key}`}>{output}</output></div>
+          </div>;
+        })}
+      </fieldset>
+    </details>
     {!valid && <p className="appearance-error" role="alert">{t('appearance.invalid')}</p>}
     {changed && <div className="appearance-save-bar"><span role="status">{t('appearance.unsaved')}</span><div>
       <button type="button" className="button secondary" disabled={busy || !changed} onClick={() => { setDraft(structuredClone(value)); setError(null); preview.current(null); }}>{t('appearance.discard')}</button>

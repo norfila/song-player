@@ -329,6 +329,7 @@ pub struct Settings {
     pub gain_grouping: GainGrouping,
     pub global_search: GlobalSearchSettings,
     pub seekbar_style: SeekbarStyle,
+    pub waveform_shape: WaveformShape,
 }
 /// How the playback position is drawn in the player bar and Now Playing.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -337,6 +338,15 @@ pub enum SeekbarStyle {
     #[default]
     Line,
     Waveform,
+}
+/// How the waveform looks. This is a setting of its own because older versions do not open a
+/// library with a `SeekbarStyle` they do not know, but skip a setting they do not know.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WaveformShape {
+    #[default]
+    Bars,
+    Smooth,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -361,6 +371,7 @@ impl Default for Settings {
             gain_grouping: GainGrouping::default(),
             global_search: GlobalSearchSettings::default(),
             seekbar_style: SeekbarStyle::default(),
+            waveform_shape: WaveformShape::default(),
         }
     }
 }
@@ -592,7 +603,7 @@ pub enum PlayerCommand {
     },
     RemoveFromPlaylist {
         playlist_id: String,
-        index: usize,
+        indices: Vec<usize>,
     },
     SetLanguage {
         language: String,
@@ -629,6 +640,8 @@ pub enum PlayerCommand {
     },
     SetSeekbarStyle {
         style: SeekbarStyle,
+        #[serde(default)]
+        shape: Option<WaveformShape>,
     },
     SetPanelWidths {
         sidebar: f64,
@@ -1604,16 +1617,23 @@ impl PlayerService {
                     .track_ids
                     .extend(tracks.into_iter().map(|t| t.id));
             }
-            PlayerCommand::RemoveFromPlaylist { playlist_id, index } => {
+            PlayerCommand::RemoveFromPlaylist {
+                playlist_id,
+                indices,
+            } => {
                 let playlist = self
                     .state
                     .playlists
                     .iter_mut()
                     .find(|p| p.id == playlist_id)
                     .ok_or_else(|| AppError::new("not_found", "Playlist"))?;
-                if index < playlist.track_ids.len() {
-                    playlist.track_ids.remove(index);
-                }
+                let indices: HashSet<usize> = indices.into_iter().collect();
+                let mut position = 0;
+                playlist.track_ids.retain(|_| {
+                    let keep = !indices.contains(&position);
+                    position += 1;
+                    keep
+                });
             }
             PlayerCommand::SetLanguage { language } => {
                 if !["de", "en"].contains(&language.as_str()) {
@@ -1677,8 +1697,11 @@ impl PlayerService {
             PlayerCommand::SetShortcuts { shortcuts } => {
                 self.state.settings.shortcuts = validate_shortcuts(shortcuts)?;
             }
-            PlayerCommand::SetSeekbarStyle { style } => {
+            PlayerCommand::SetSeekbarStyle { style, shape } => {
                 self.state.settings.seekbar_style = style;
+                if let Some(shape) = shape {
+                    self.state.settings.waveform_shape = shape;
+                }
             }
             PlayerCommand::SetPanelWidths { sidebar, queue } => {
                 self.state.settings.panel_widths = PanelWidths::bounded(sidebar, queue)?;

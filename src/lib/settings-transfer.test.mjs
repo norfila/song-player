@@ -16,6 +16,9 @@ test('the sidebar may be as narrow as its icons, but nothing between that and it
   const layout = sidebar => document({ layout: { panelWidths: { sidebar, queue: 310 } } });
   for (const width of [64, 160, 360]) assert.equal(parseSettingsDocument(layout(width)).sections.layout.panelWidths.sidebar, width);
   for (const width of [63, 100, 159, 361]) assert.throws(() => parseSettingsDocument(layout(width)));
+  const shape = waveformShape => document({ layout: { panelWidths: { sidebar: 220, queue: 310 }, seekbarStyle: 'waveform', waveformShape } });
+  assert.equal(parseSettingsDocument(shape('smooth')).sections.layout.waveformShape, 'smooth');
+  assert.throws(() => parseSettingsDocument(shape('round')));
 });
 
 test('backup review rejects wrong formats, future versions, unknown categories and malformed values', () => {

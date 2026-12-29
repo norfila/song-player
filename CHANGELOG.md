@@ -8,9 +8,41 @@
   Monkey's Audio file could fill the memory (CVE-2026-125104).
 - While a song plays, the app saves only the position in it instead of the whole
   library every now and then.
+- The bars of the waveform in the seek bar show how loud each part of the song
+  is, so that quiet and loud parts can be told apart. Before, they were almost
+  equal in most songs.
+- Besides the line and the bars, the seek bar can be a smooth waveform, with the
+  middle and the treble as shapes of their own.
+- A song in the queue can be dragged by its whole row. It leaves the list and
+  follows the pointer, and a gap shows where it lands. Escape puts it back.
+- The windows for naming a playlist or a queue and the cards of the queues are
+  smaller, without the large icon at the top.
+- "Playlists" in the sidebar looks like the other entries, so that it is clear it
+  can be clicked. A line joins the pinned playlists to it. New playlists are made
+  with the plus beside it.
+- A right click on a song opens the menu of the song, for all selected songs if
+  it is one of them. The menu of the web page (back, reload, print) is gone.
+- Colors, font, spacing, import and export of a theme are folded up under
+  "Customize theme" in the settings, so that the page is short.
+- Two explanations that were not needed are gone: of the seek bar in the settings
+  and in "Manage playlists".
+- Selected songs can be added to playlists, marked as favorites and removed from
+  the playlist with the buttons above the list.
+- There is a gap between the highlights of songs that stand one below the other.
+- Renaming a playlist or a queue has a pencil as its icon, and the arrow back
+  stands before the title.
 
 ### Fixed
 
+- Songs above the current one in the queue can be moved. Before, the app took
+  the move but did not show it.
+- Moving a song in a random or sorted queue leaves the other songs where they
+  are, and a random order stays on. Before, all songs that were still to come
+  changed their places.
+- "Remove from playlist" in the menu of a selected song removes all selected
+  songs, not only that one.
+- In the menus of the title bar, the box around a key has the same space on both
+  sides.
 - With the loudness adjustment on, every song has its own loudness from the
   first moment, also when it begins by itself after another.
 - A sound shorter than about 0.2 seconds no longer leaves the player on

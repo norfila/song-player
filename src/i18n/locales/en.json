@@ -184,6 +184,8 @@
     "emptyList": "No tracks in this playlist",
     "emptyListDescription": "Add tracks using the menu in your library.",
     "removeTrack": "Remove from playlist",
+    "removeTracks_one": "Remove {{count}} track from playlist",
+    "removeTracks_other": "Remove {{count}} tracks from playlist",
     "export": "Export as M3U8",
     "rename": "Rename playlist",
     "delete": "Delete playlist",
@@ -249,8 +251,8 @@
     "resizeQueue": "Resize active queue",
     "playerDisplay": "Player",
     "seekbar": "Seek bar",
-    "seekbarDescription": "How playback progress is shown in the player bar and Now Playing. The waveform is read from the file once per track.",
     "seekbarLine": "Line",
+    "seekbarBars": "Bars",
     "seekbarWaveform": "Waveform"
   },
   "details": {

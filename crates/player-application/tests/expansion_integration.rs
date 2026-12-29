@@ -268,6 +268,23 @@ fn playlist_membership_is_search_dialog_safe_atomic_and_separate_from_queue_save
 }
 
 #[test]
+fn several_songs_leave_a_playlist_together_by_their_places() {
+    let (mut service, _) = create(Memory::default());
+    load(&mut service);
+    command(
+        &mut service,
+        serde_json::json!({"type":"create_playlist","name":"Twice"}),
+    );
+    let id = service.state.playlists[0].id.clone();
+    service.state.playlists[0].track_ids = ["a", "b", "a", "b"].map(String::from).to_vec();
+    command(
+        &mut service,
+        serde_json::json!({"type":"remove_from_playlist","playlistId":id,"indices":[3, 0, 3, 99]}),
+    );
+    assert_eq!(service.state.playlists[0].track_ids, vec!["b", "a"]);
+}
+
+#[test]
 fn favorite_and_playlist_identity_survive_rescan_and_unique_content_move() {
     let store = Memory::default();
     let (mut service, _) = create(store.clone());

@@ -25,8 +25,10 @@ export interface Settings {
   openExternalNowPlaying: boolean; suggestExternalFolders: boolean;
   statistics: StatisticsSettings; equalizer: EqualizerSettings; gainGrouping: GainGrouping; globalSearch: GlobalSearchSettings;
   seekbarStyle?: SeekbarStyle;
+  waveformShape?: WaveformShape;
 }
 export type SeekbarStyle = 'line' | 'waveform';
+export type WaveformShape = 'bars' | 'smooth';
 /** Songs that were passed over because they do not play: the first one's title, and whether the files are gone. */
 export interface FailedSongs { title: string; count: number; missing: boolean }
 export interface DefaultAppStatus { supported: boolean; missingExtensions: string[] }
@@ -70,14 +72,14 @@ export type PlayerCommand =
   | { type: 'delete_playlist' | 'play_playlist'; playlistId: string }
   | { type: 'rename_playlist'; playlistId: string; name: string }
   | { type: 'add_to_playlist'; playlistId: string; trackIds: string[] }
-  | { type: 'remove_from_playlist'; playlistId: string; index: number }
+  | { type: 'remove_from_playlist'; playlistId: string; indices: number[] }
   | { type: 'set_language'; language: string }
   | { type: 'remove_library_folder'; path: string }
   | { type: 'set_audio_device'; id: string }
   | { type: 'set_replay_gain' | 'set_loudness_normalization' | 'set_close_to_tray' | 'set_default_app_reminder'; enabled: boolean }
   | { type: 'set_shortcuts'; shortcuts: Record<string, string> }
   | { type: 'set_panel_widths'; sidebar: number; queue: number }
-  | { type: 'set_seekbar_style'; style: SeekbarStyle }
+  | { type: 'set_seekbar_style'; style: SeekbarStyle; shape?: WaveformShape }
   | { type: 'create_playlist'; name: string }
   | { type: 'set_playlist_pinned'; playlistId: string; pinned: boolean }
   | { type: 'set_playlist_icon'; playlistId: string; icon: PlaylistIcon }

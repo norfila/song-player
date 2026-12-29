@@ -2,6 +2,7 @@
 use crate::{
     now, validate_shortcuts, AppError, AppResult, EqualizerSettings, GainGrouping,
     GlobalSearchSettings, PanelWidths, PlayerService, SeekbarStyle, Settings, StatisticsSettings,
+    WaveformShape,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -169,6 +170,9 @@ struct Layout {
     panel_widths: PanelWidths,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     seekbar_style: Option<SeekbarStyle>,
+    /// Only written when it is not the usual one, so that older versions can still read the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    waveform_shape: Option<WaveformShape>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -234,6 +238,8 @@ impl PlayerService {
                 "layout" => json!(Layout {
                     panel_widths: s.panel_widths.clone(),
                     seekbar_style: Some(s.seekbar_style),
+                    waveform_shape: (s.waveform_shape != WaveformShape::default())
+                        .then_some(s.waveform_shape),
                 }),
                 "device" => json!(Device {
                     output_device: s.output_device.clone(),
@@ -327,6 +333,7 @@ impl PlayerService {
                     settings.panel_widths = value.panel_widths;
                     if let Some(style) = value.seekbar_style {
                         settings.seekbar_style = style;
+                        settings.waveform_shape = value.waveform_shape.unwrap_or_default();
                     }
                 }
                 "device" => {

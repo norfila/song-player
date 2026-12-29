@@ -516,7 +516,7 @@ impl AudioTools {
         Ok(())
     }
 
-    pub fn waveform(&self, input: &Path, duration: f64) -> Result<Vec<f64>, InfraError> {
+    pub fn waveform(&self, input: &Path, duration: f64) -> Result<Waveform, InfraError> {
         if !duration.is_finite() || duration <= 0.0 || duration > 43_200.0 {
             return Err(InfraError::new(
                 "invalid_input",
@@ -530,7 +530,7 @@ impl AudioTools {
         input: &Path,
         duration: f64,
         reader: &[&str],
-    ) -> Result<Vec<f64>, InfraError> {
+    ) -> Result<Waveform, InfraError> {
         let mut child = self
             .command()
             .args(reader)
@@ -545,6 +545,9 @@ impl AudioTools {
         let log = drain(child.stderr.take().unwrap());
         let mut source = BufReader::new(child.stdout.take().unwrap());
         let mut peaks = vec![0_f64; 1000];
+        let mut bands = [(); 4].map(|_| vec![0_f64; 1000]);
+        let mut counts = vec![0_u32; 1000];
+        let mut split = BandSplit::default();
         let mut index = 0_u64;
         let mut sample = [0_u8; 4];
         loop {
@@ -554,6 +557,11 @@ impl AudioTools {
                     let bucket = ((index as f64 / (duration * 8000.0)) * 1000.0) as usize;
                     if bucket < 1000 && value.is_finite() {
                         peaks[bucket] = peaks[bucket].max(value.abs());
+                        let (low, middle, high) = split.next(value);
+                        for (band, part) in bands.iter_mut().zip([value, low, middle, high]) {
+                            band[bucket] += part * part;
+                        }
+                        counts[bucket] += 1;
                     }
                     index += 1;
                 }
@@ -576,7 +584,19 @@ impl AudioTools {
                 *peak /= maximum;
             }
         }
-        Ok(peaks)
+        for band in &mut bands {
+            for (sum, count) in band.iter_mut().zip(&counts) {
+                *sum = (*sum / f64::from((*count).max(1))).sqrt();
+            }
+        }
+        let [level, low, middle, high] = bands;
+        Ok(Waveform {
+            peaks,
+            level,
+            low,
+            middle,
+            high,
+        })
     }
 
     pub fn validate_image(&self, path: &Path) -> Result<(), InfraError> {
@@ -593,6 +613,40 @@ impl AudioTools {
         ];
         self.run(&args, 0.0, &AtomicBool::new(false), &mut |_| {})
             .map(|_| ())
+    }
+}
+
+/// A song in 1000 equal parts, for drawing it.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Waveform {
+    /// The loudest moment of each part, 1 is the loudest of the song.
+    pub peaks: Vec<f64>,
+    /// How loud each part is on average. Unlike the peaks, which are at the top all the
+    /// time in most of today's music, it tells the quiet parts from the loud ones.
+    pub level: Vec<f64>,
+    /// The same for the bass, the middle and the treble alone.
+    pub low: Vec<f64>,
+    pub middle: Vec<f64>,
+    pub high: Vec<f64>,
+}
+
+/// Splits sound of 8000 samples a second at about 180 and 1400 Hz. Soft edges are enough for a picture.
+#[derive(Default)]
+struct BandSplit {
+    low: [f64; 2],
+    middle: [f64; 2],
+    below: f64,
+}
+impl BandSplit {
+    fn next(&mut self, value: f64) -> (f64, f64, f64) {
+        let share = |frequency: f64| 1.0 - (-std::f64::consts::TAU * frequency / 8000.0).exp();
+        let (bass, treble) = (share(180.0), share(1400.0));
+        self.low[0] += bass * (value - self.low[0]);
+        self.low[1] += bass * (self.low[0] - self.low[1]);
+        self.below += treble * (value - self.below);
+        self.middle[0] += treble * (value - self.low[0] - self.middle[0]);
+        self.middle[1] += treble * (self.middle[0] - self.middle[1]);
+        (self.low[1], self.middle[1], value - self.below)
     }
 }
 
@@ -1097,11 +1151,19 @@ mod tests {
             "group analysis must not average dB values: {a:?} {b:?} {group:?}"
         );
         let waveform = tool.waveform(&loud, 3.0).unwrap();
-        assert_eq!(waveform.len(), 1000);
-        assert!(waveform
-            .iter()
-            .all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
-        assert!(waveform.iter().any(|v| *v > 0.99));
+        for part in [
+            &waveform.peaks,
+            &waveform.level,
+            &waveform.low,
+            &waveform.middle,
+            &waveform.high,
+        ] {
+            assert_eq!(part.len(), 1000);
+            assert!(part
+                .iter()
+                .all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
+        }
+        assert!(waveform.peaks.iter().any(|v| *v > 0.99));
         let keep = directory.path().join("keep.flac");
         tool.export_selection(&loud, &keep, 0.5, 1.5, false, 3.0, &cancel, |_| {})
             .unwrap();
@@ -1153,6 +1215,27 @@ mod tests {
     }
 
     #[test]
+    fn a_tone_is_strongest_in_its_own_part_of_the_waveform() {
+        for (frequency, strongest) in [(60.0, 0), (600.0, 1), (3000.0, 2)] {
+            let mut split = BandSplit::default();
+            let mut sums = [0.0; 3];
+            for index in 0..8000 {
+                let (low, middle, high) = split
+                    .next((std::f64::consts::TAU * frequency * f64::from(index) / 8000.0).sin());
+                for (sum, part) in sums.iter_mut().zip([low, middle, high]) {
+                    *sum += part * part;
+                }
+            }
+            for (band, sum) in sums.iter().enumerate() {
+                assert!(
+                    band == strongest || *sum < sums[strongest],
+                    "{frequency}: {sums:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     #[ignore = "requires FFmpeg, on Windows the bundled one"]
     fn native_audio_tools_read_every_kind_of_song_the_app_offers() {
         let tool = runtime();
@@ -1164,7 +1247,8 @@ mod tests {
             let gain = gain.unwrap_or_else(|error| panic!("{}: {error:?}", song.display()));
             assert_eq!(gain.peak < 0.1, silent, "{}: {gain:?}", song.display());
             let waveform = tool.waveform(&song, 0.5).unwrap();
-            assert_eq!(waveform.iter().all(|peak| *peak == 0.0), silent);
+            assert_eq!(waveform.peaks.iter().all(|peak| *peak == 0.0), silent);
+            assert_eq!(waveform.level.iter().all(|level| *level == 0.0), silent);
             let part = directory.path().join("part.wav");
             tool.export_selection(&song, &part, 0.1, 0.3, false, 0.5, &cancel, |_| {})
                 .unwrap();

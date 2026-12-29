@@ -10,6 +10,7 @@ import { formatShortcut } from '../../lib/shortcuts';
 import { DEFAULT_APPEARANCE, resolveTheme } from '../../lib/theme';
 import type { AppearanceSettings } from '../../lib/theme';
 import './configuration-transfer.css';
+import { seekbarLook } from '../../lib/waveform';
 
 interface Props { snapshot: AppSnapshot; onSnapshot: (value: AppSnapshot) => void }
 
@@ -86,8 +87,8 @@ export function DataSettingsPanel({ snapshot, onSnapshot }: Props) {
       [t('settings.resizeQueue'), `${current.panelWidths.queue} px`, `${item.layout.panelWidths.queue} px`],
     );
     if (section === 'layout' && item.layout?.seekbarStyle) {
-      const style = (value: string | undefined) => t(value === 'waveform' ? 'settings.seekbarWaveform' : 'settings.seekbarLine');
-      rows.push([t('settings.seekbar'), style(current.seekbarStyle), style(item.layout.seekbarStyle)]);
+      const name = (settings: Parameters<typeof seekbarLook>[0]) => t({ line: 'settings.seekbarLine', bars: 'settings.seekbarBars', smooth: 'settings.seekbarWaveform' }[seekbarLook(settings)]);
+      rows.push([t('settings.seekbar'), name(current), name(item.layout)]);
     }
     if (section === 'device' && item.device) rows.push([t('settings.output'), deviceName(current.outputDevice), deviceName(item.device.outputDevice)]);
     if (section === 'device' && item.device?.globalSearch) rows.push(

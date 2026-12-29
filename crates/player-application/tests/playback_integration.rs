@@ -1707,16 +1707,35 @@ fn rescan_does_not_restore_a_folder_removed_during_the_scan() {
 
 #[test]
 fn seekbar_style_persists_and_travels_with_the_layout_section() {
-    use player_application::SeekbarStyle;
+    use player_application::{SeekbarStyle, WaveformShape};
     let store = MemoryStore::default();
     let (mut source, _) = create(store.clone());
     assert_eq!(source.state.settings.seekbar_style, SeekbarStyle::Line);
     source
         .dispatch(PlayerCommand::SetSeekbarStyle {
             style: SeekbarStyle::Waveform,
+            shape: None,
+        })
+        .unwrap();
+    assert_eq!(source.state.settings.waveform_shape, WaveformShape::Bars);
+    // Older versions refuse a file with a setting they do not know.
+    let usual = source
+        .export_settings_document(sections(&["layout"]))
+        .unwrap();
+    assert!(!serde_json::to_string(&usual)
+        .unwrap()
+        .contains("waveformShape"));
+    source
+        .dispatch(PlayerCommand::SetSeekbarStyle {
+            style: SeekbarStyle::Waveform,
+            shape: Some(WaveformShape::Smooth),
         })
         .unwrap();
     let (reloaded, _) = create(store);
+    assert_eq!(
+        reloaded.state.settings.waveform_shape,
+        WaveformShape::Smooth
+    );
     assert_eq!(
         reloaded.state.settings.seekbar_style,
         SeekbarStyle::Waveform
@@ -1736,4 +1755,66 @@ fn seekbar_style_persists_and_travels_with_the_layout_section() {
         destination.state.settings.seekbar_style,
         SeekbarStyle::Waveform
     );
+    assert_eq!(
+        destination.state.settings.waveform_shape,
+        WaveformShape::Smooth
+    );
+    destination
+        .dispatch(PlayerCommand::ImportSettings {
+            document: usual,
+            sections: sections(&["layout"]),
+        })
+        .unwrap();
+    assert_eq!(
+        destination.state.settings.waveform_shape,
+        WaveformShape::Bars
+    );
+}
+
+#[test]
+fn moving_songs_around_the_current_one_does_not_touch_what_plays() {
+    let (mut service, engine) = create(MemoryStore::default());
+    load(&mut service, 5);
+    for _ in 0..2 {
+        service.dispatch(PlayerCommand::Next).unwrap();
+    }
+    let rows = service.active().snapshot().entries;
+    let playing = service.active().current_entry().unwrap().id.clone();
+    let place = rows.iter().position(|entry| entry.id == playing).unwrap();
+    assert!(place >= 2 && place + 1 < rows.len());
+    let last = rows.last().unwrap().id.clone();
+    // Among the passed songs, from them to the end, from the end to them, and the current song itself.
+    for (id, before) in [
+        (&rows[0].id, Some(&rows[2].id)),
+        (&rows[0].id, None),
+        (&last, Some(&rows[1].id)),
+        (&playing, Some(&rows[1].id)),
+    ] {
+        engine.lock().unwrap().commands.clear();
+        service
+            .dispatch(PlayerCommand::MoveEntry {
+                entry_id: id.clone(),
+                before_entry_id: before.cloned(),
+            })
+            .unwrap();
+        assert_eq!(service.active().current_entry().unwrap().id, playing);
+        assert_eq!(service.playback().status, "playing");
+        let queue = service.active().snapshot().entries;
+        let place = queue.iter().position(|entry| entry.id == playing).unwrap();
+        let engine = engine.lock().unwrap();
+        assert!(engine.commands.iter().all(|args| {
+            args[0] == "playlist-clear" || (args[0] == "loadfile" && args[2] == "append")
+        }));
+        let added: Vec<&str> = engine
+            .commands
+            .iter()
+            .filter(|args| args[0] == "loadfile")
+            .map(|args| args[1].as_str())
+            .collect();
+        let next: Vec<&str> = queue[place + 1..]
+            .iter()
+            .map(|entry| entry.track.path.as_str())
+            .collect();
+        assert_eq!(added, next);
+    }
 }

@@ -4,6 +4,7 @@ import { ArrowLeft, AudioLines, FolderPlus, Info, Ellipsis, Heart, ListPlus, Sci
 import type { AppSnapshot, PlayerCommand, Track } from '../../lib/backend/types';
 import { Cover } from '../../components/Cover';
 import { SeekControl, TransportControls, VolumeControl } from './PlayerControls';
+import { seekbarLook } from '../../lib/waveform';
 import './player.css';
 import { SleepTimerControl } from '../tools';
 
@@ -46,7 +47,7 @@ export function NowPlaying({ snapshot, onTimerCommand, onCommand, onClose, onDet
             <p className="now-page-artist">{track ? track.artist || t('library.unknownArtist') : t('player.chooseTrack')}</p>
             {track?.album && <p className="now-page-album">{track.album}{track.year ? ` · ${track.year}` : ''}</p>}
           </div>
-          <SeekControl playback={snapshot.playback} hasTrack={!!track} onCommand={onCommand} variant={snapshot.settings.seekbarStyle} />
+          <SeekControl playback={snapshot.playback} hasTrack={!!track} onCommand={onCommand} look={seekbarLook(snapshot.settings)} />
           <TransportControls snapshot={snapshot} onCommand={onCommand} expanded />
           <div className="now-audio-row">
             <span className="now-control-label">{t('player.volume')}</span>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { followPlayback, mergePlayback, mergeSnapshot } from './state.ts';
+import { followPlayback, mergePlayback, mergeSnapshot, playlistPositions } from './state.ts';
 
 function snapshot(revision, sequence, name = 'Session') {
   return {
@@ -111,4 +111,12 @@ test('a page nobody sees leaves out the seconds and catches up', () => {
   receive(11, 5, { trackId: 'b' });
   see('visible');
   assert.deepEqual(shown, []);
+});
+
+test('picked rows of a sorted or searched list point to their places in the playlist', () => {
+  const playlist = ['c', 'a', 'b', 'a'];
+  assert.deepEqual(playlistPositions(playlist, ['a', 'a', 'b', 'c'], [1, 3]), [3, 0]);
+  assert.deepEqual(playlistPositions(playlist, ['b'], [0]), [2]);
+  assert.deepEqual(playlistPositions(playlist, playlist, [0, 1, 2, 3]), [0, 1, 2, 3]);
+  assert.deepEqual(playlistPositions(playlist, playlist, [9]), []);
 });

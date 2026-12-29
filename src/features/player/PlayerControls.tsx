@@ -2,18 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Volume1, Volume2, VolumeX } from 'lucide-react';
-import type { AppSnapshot, Playback, PlayerCommand, SeekbarStyle } from '../../lib/backend/types';
+import type { AppSnapshot, Playback, PlayerCommand } from '../../lib/backend/types';
 import { time } from '../../lib/format';
 import { usePixelSnap } from '../../lib/usePixelSnap';
 import { consumeVolumeWheel } from '../../lib/volume-wheel';
 import { RepeatControl, ShuffleControl } from './PlaybackModes';
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './TransportIcons';
+import type { SeekbarLook } from '../../lib/waveform';
 import { WaveformSeek } from './WaveformSeek';
 
 type Command = (value: PlayerCommand) => Promise<void>;
 const SEEK_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
 
-export function SeekControl({ playback, hasTrack, onCommand, variant = 'line' }: { playback: Playback; hasTrack: boolean; onCommand: Command; variant?: SeekbarStyle }) {
+export function SeekControl({ playback, hasTrack, onCommand, look }: { playback: Playback; hasTrack: boolean; onCommand: Command; look: SeekbarLook }) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState<number | null>(null);
   // What the mouse does with the slider: `dropped` is a drag that the next song ended, it counts for nothing until the button is up.
@@ -55,7 +56,7 @@ export function SeekControl({ playback, hasTrack, onCommand, variant = 'line' }:
     // The button went up where the window could not see it.
     window.addEventListener('pointermove', move => { if (!(move.buttons & 1)) end(false); }, options);
   };
-  const waveform = variant === 'waveform' && hasTrack && waveformFailed !== playback.trackId;
+  const waveform = look !== 'line' && hasTrack && waveformFailed !== playback.trackId;
   const slider = <input type="range" min={0} max={Math.max(1, duration)} step={0.1} value={position}
       aria-label={t('player.seek')} aria-valuetext={`${time(position)} / ${time(duration)}`}
       disabled={!hasTrack || !duration}
@@ -76,7 +77,7 @@ export function SeekControl({ playback, hasTrack, onCommand, variant = 'line' }:
       }} />;
   return <div className={`seek-row${waveform ? ' has-waveform' : ''}`}>
     <span>{time(position)}</span>
-    {waveform ? <WaveformSeek trackId={playback.trackId} progress={position / Math.max(1, duration)}
+    {waveform ? <WaveformSeek shape={look} trackId={playback.trackId} progress={position / Math.max(1, duration)}
       onUnavailable={() => setWaveformFailed(playback.trackId)}>{slider}</WaveformSeek> : slider}
     <span>{time(duration)}</span>
   </div>;

@@ -7,7 +7,7 @@ import { defaultGlobalSearch, DEFAULT_SHORTCUTS } from '../shortcuts';
 import { DEFAULT_APPEARANCE } from '../theme';
 import type { SettingsDocument, TransferSection } from '../settings-transfer';
 
-import type { AnalysisOptions, AudioExportOptions, AudioSelection, AudioJob, ExternalLaunch, GlobalSearchSettings, PlaylistIcon, Statistics } from './types';
+import type { AnalysisOptions, AudioExportOptions, AudioSelection, AudioJob, ExternalLaunch, GlobalSearchSettings, PlaylistIcon, Statistics, Waveform } from './types';
 
 export type { DefaultAppStatus } from './types';
 
@@ -88,7 +88,7 @@ export const api = {
   },
   async startLoudnessAnalysis(options: AnalysisOptions): Promise<AudioJob> { return invoke('start_loudness_analysis', options as unknown as Record<string, unknown>); },
   async startAudioExport(options: AudioExportOptions): Promise<AudioJob> { return invoke('start_audio_export', options as unknown as Record<string, unknown>); },
-  async getAudioWaveform(trackId: string): Promise<number[]> { return invoke('get_audio_waveform', { trackId }); },
+  async getAudioWaveform(trackId: string): Promise<Waveform> { return invoke('get_audio_waveform', { trackId }); },
   async getAudioPreview(options: AudioSelection): Promise<string> { return invoke('get_audio_preview', options as unknown as Record<string, unknown>); },
   async getAudioJob(): Promise<AudioJob | null> { return isDesktop ? invoke('get_audio_job') : null; },
   async cancelAudioJob(): Promise<void> { await invoke('cancel_audio_job'); },

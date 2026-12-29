@@ -51,7 +51,7 @@
       "warningsDescription": "View notices about your current configuration."
     },
     "keywords": {
-      "seekbar": "seek bar progress waveform visualization visualizer timeline scrubber",
+      "seekbar": "bars seek bar progress waveform visualization visualizer timeline scrubber",
       "language": "german english language translation locale",
       "tray": "close window minimize notification area background tray",
       "tray_mac": "close window background dock menu bar tray",

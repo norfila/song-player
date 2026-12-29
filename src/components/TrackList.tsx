@@ -14,6 +14,7 @@ interface Props {
   onSelect: (index: number, shift: boolean) => void;
   onSelectAll: () => void;
   onPlay: (index: number) => void;
+  onPlayTracks: (tracks: Track[]) => void;
   onAppend: (tracks: Track[]) => void;
   onNext: (tracks: Track[]) => void;
   onInfo: (track: Track) => void;
@@ -24,16 +25,20 @@ interface Props {
   onEdit?: (track: Track) => void;
   onAddFolder?: (track: Track) => void;
   canAddFolder?: (track: Track) => boolean;
-  onRemove?: (index: number) => void;
+  onRemove?: (indices: number[]) => void;
 }
 
 export function TrackList(p: Props) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState<number | null>(null);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, right: 0 });
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left?: number; right?: number }>({ top: 0 });
   const rowsRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ start: 0, end: 50 });
   const virtual = p.tracks.length > 100;
+  const openMenu = (index: number, top: number, side: { left: number } | { right: number }) => {
+    setMenuPosition({ top: Math.max(12, Math.min(top, window.innerHeight - 340)), ...side });
+    setMenu(index);
+  };
   useLayoutEffect(() => {
     if (!virtual) return;
     const rows = rowsRef.current;
@@ -63,22 +68,33 @@ export function TrackList(p: Props) {
       {(virtual ? p.tracks.slice(viewport.start, viewport.end) : p.tracks).map((track, rowIndex) => {
         const index = rowIndex + (virtual ? viewport.start : 0);
         const current = p.currentTrackId === track.id;
+        // The menu of a picked song is for all picked songs, the menu of any other only for that one.
+        const targetRows = p.selected.has(index) ? [...p.selected] : [index];
         const targets = p.selected.has(index) ? selectedTracks : [track];
-        return <div role="listitem" aria-setsize={p.tracks.length} aria-posinset={index + 1} className={`track-row track-grid ${current ? 'is-current' : ''} ${p.selected.has(index) ? 'selected' : ''}`} style={virtual ? { position: 'absolute', top: index * 66, left: 0, right: 0, height: 66 } : undefined} key={`${track.id}-${index}`} onDoubleClick={() => p.onPlay(index)}>
+        const several = targets.length > 1;
+        return <div role="listitem" aria-setsize={p.tracks.length} aria-posinset={index + 1} className={`track-row track-grid ${current ? 'is-current' : ''} ${p.selected.has(index) ? 'selected' : ''} ${menu === index ? 'has-menu' : ''}`} style={virtual ? { position: 'absolute', top: index * 66, left: 0, right: 0, height: 66 } : undefined} key={`${track.id}-${index}`} onDoubleClick={() => p.onPlay(index)} onContextMenu={event => { event.preventDefault(); openMenu(index, event.clientY, { left: Math.max(12, Math.min(event.clientX, window.innerWidth - 270)) }); }}>
           <button className={`check-button ${p.selected.has(index) ? 'checked' : ''}`} aria-label={`${t('app.selectAll')}: ${track.title}`} aria-pressed={p.selected.has(index)} onClick={e => p.onSelect(index, e.shiftKey)}><Check size={12} /></button>
           <div className="track-identity"><button className="track-cover-button" title={t('player.play')} onClick={() => p.onPlay(index)}><Cover track={track} /><span className="cover-play"><Play size={16} fill="currentColor" /></span></button><div className="truncate"><span className="track-name">{track.title}{p.favoriteIds?.includes(track.id) && <Heart size={12} className="favorite-on" fill="currentColor" aria-label={t('workspace.favorites')} />}</span><span className="track-artist">{track.artist || t('library.unknownArtist')}</span></div>{current && p.playing && <span className="equalizer" aria-label={t('player.playing')}><i /><i /><i /></span>}</div>
           <span className="album-cell text-secondary truncate">{track.album || t('library.unknownAlbum')}</span><span className="format-cell"><span className="format-badge">{track.format || basenameFormat(track.path)}</span></span><span className="duration-cell text-secondary">{time(track.duration)}</span>
-          <div className="row-menu-wrap"><button className={`icon-button small ${menu === index ? 'is-on' : ''}`} title={t('app.more')} aria-label={`${t('app.more')}: ${track.title}`} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenuPosition({ top: Math.max(12, Math.min(rect.bottom + 4, window.innerHeight - 340)), right: window.innerWidth - rect.right }); setMenu(menu === index ? null : index); }}><Ellipsis size={18} /></button>
-            {menu === index && <><button className="menu-dismiss" aria-label={t('app.close')} onClick={() => setMenu(null)} /><div className="context-menu row-context-menu" style={{ position: 'fixed', top: menuPosition.top, right: menuPosition.right, maxHeight: 'calc(100dvh - 30px)', overflowY: 'auto' }}>
-              <button onClick={() => { p.onPlay(index); setMenu(null); }}><Play size={16} />{t('player.play')}</button>
+          <div className="row-menu-wrap"><button className={`icon-button small ${menu === index ? 'is-on' : ''}`} title={t('app.more')} aria-label={`${t('app.more')}: ${track.title}`} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); if (menu === index) setMenu(null); else openMenu(index, rect.bottom + 4, { right: window.innerWidth - rect.right }); }}><Ellipsis size={18} /></button>
+            {menu === index && <><button className="menu-dismiss" aria-label={t('app.close')} onClick={() => setMenu(null)} onContextMenu={event => {
+              // A right click beside the open menu is meant for the song that lies there.
+              event.preventDefault(); event.stopPropagation();
+              const { clientX, clientY } = event;
+              setMenu(null);
+              requestAnimationFrame(() => document.elementFromPoint(clientX, clientY)?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY })));
+            }} /><div className="context-menu row-context-menu" onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }} style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left ?? 'auto', right: menuPosition.right ?? 'auto', maxHeight: 'calc(100dvh - 30px)', overflowY: 'auto' }}>
+              {several && <span className="context-menu-title">{t('app.selected', { count: targets.length })}</span>}
+              <button onClick={() => { if (several) p.onPlayTracks(targets); else p.onPlay(index); setMenu(null); }}><Play size={16} />{t('player.play')}</button>
               <button onClick={() => { p.onNext(targets); setMenu(null); }}><ListPlus size={16} />{t('queue.playNext')}</button>
               <button onClick={() => { p.onAppend(targets); setMenu(null); }}><ListEnd size={16} />{t('queue.add')}</button>
               <button onClick={() => { p.onManagePlaylists?.(targets); setMenu(null); }}><Plus size={16} />{t('workspace.membership')}</button>
               <button onClick={() => { p.onFavorite?.(targets); setMenu(null); }}><Heart size={16} fill={targets.every(item => p.favoriteIds?.includes(item.id)) ? 'currentColor' : 'none'} />{t(targets.every(item => p.favoriteIds?.includes(item.id)) ? 'workspace.unfavorite' : 'workspace.favorite')}</button>
-              <button onClick={() => { p.onEdit?.(track); setMenu(null); }}><Scissors size={16} />{t('workspace.editAudio')}</button>
-              {p.onAddFolder && p.canAddFolder?.(track) && <button onClick={() => { p.onAddFolder?.(track); setMenu(null); }}><FolderPlus size={16} />{t('workspace.addContainingFolder')}</button>}
-              <div className="menu-divider" /><button onClick={() => { p.onInfo(track); setMenu(null); }}><Info size={16} />{t('library.trackInfo')}</button>
-              {p.onRemove && <button className="danger" onClick={() => { p.onRemove!(index); setMenu(null); }}><X size={16} />{t('playlist.removeTrack')}</button>}
+              {!several && <button onClick={() => { p.onEdit?.(track); setMenu(null); }}><Scissors size={16} />{t('workspace.editAudio')}</button>}
+              {!several && p.onAddFolder && p.canAddFolder?.(track) && <button onClick={() => { p.onAddFolder?.(track); setMenu(null); }}><FolderPlus size={16} />{t('workspace.addContainingFolder')}</button>}
+              {(!several || p.onRemove) && <div className="menu-divider" />}
+              {!several && <button onClick={() => { p.onInfo(track); setMenu(null); }}><Info size={16} />{t('library.trackInfo')}</button>}
+              {p.onRemove && <button className="danger" onClick={() => { p.onRemove!(targetRows); setMenu(null); }}><X size={16} />{several ? t('playlist.removeTracks', { count: targets.length }) : t('playlist.removeTrack')}</button>}
             </div></>}
           </div>
         </div>;

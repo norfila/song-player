@@ -40,7 +40,7 @@ export function AudioEditor({ track, onClose }: { track: Track; onClose: () => v
 
   useEffect(() => {
     let live = true;
-    if (isDesktop) void api.getAudioWaveform(track.id).then(values => { if (live) setWaveform(values.slice(0, 1000).map(value => Math.max(0, Math.min(1, Number.isFinite(value) ? Math.abs(value) : 0)))); }).catch(() => { if (live) setWaveformError(true); }).finally(() => { if (live) setWaveformBusy(false); });
+    if (isDesktop) void api.getAudioWaveform(track.id).then(({ peaks }) => { if (live) setWaveform(peaks.slice(0, 1000).map(value => Math.max(0, Math.min(1, Number.isFinite(value) ? Math.abs(value) : 0)))); }).catch(() => { if (live) setWaveformError(true); }).finally(() => { if (live) setWaveformBusy(false); });
     return () => { live = false; };
   }, [track.id]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; previewRequest.current++; audio.current?.pause(); if (audio.current) audio.current.src = ''; }; }, []);

@@ -258,7 +258,9 @@ def finish():
         if foreign := [name for name in needed if name.lower().startswith('lib')]:
             sys.exit(f"{file} needs {', '.join(foreign)}.")
         # Windows also keeps text with a zero behind every letter.
-        text = file.read_bytes().replace(b'\0', b'')
+        # The compiler's own libraries name the folder they were built in by their makers, at
+        # GitHub, where the user has the same name as in every other build there.
+        text = file.read_bytes().replace(b'\0', b'').replace(b'/home/runner/work/llvm-mingw/', b'')
         if any(str(folder).encode() in text for folder in (Path.home(), work, root)):
             sys.exit(f'{file} contains a folder of this computer.')
     sums = {name: checksum(ready / name) for name in RESULT}

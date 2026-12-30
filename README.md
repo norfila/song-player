@@ -80,6 +80,33 @@ macOS.
 
 It was tried on Ubuntu 24.04 with an ARM processor, in a virtual machine.
 
+## Your data and removing the app
+
+Song Player keeps its data in your user account:
+
+- **Windows:** library, playlists, settings and listening history in
+  `%APPDATA%\io.github.norfila.songplayer`. Covers and the window's working files are in
+  `%LOCALAPPDATA%\io.github.norfila.songplayer`.
+- **macOS:** library, playlists, settings and listening history in
+  `~/Library/Application Support/io.github.norfila.songplayer`. Covers are in
+  `~/Library/Caches/io.github.norfila.songplayer`. The window's working files are there and
+  in the folder of the same name in `~/Library/WebKit`. macOS keeps a small file with
+  that name in `~/Library/Preferences`.
+- **Linux:** library, playlists, settings, listening history and the window's working
+  files in `~/.local/share/io.github.norfila.songplayer`. Covers are in
+  `~/.cache/io.github.norfila.songplayer`.
+
+To remove the app:
+
+- **Windows, installer:** uninstall it in Windows' settings under Apps. The
+  uninstaller offers to delete both folders above as well.
+- **Windows, portable:** delete its folder.
+- **macOS:** quit Song Player and move it from the Applications folder to the Trash.
+- **Linux:** `sudo apt remove song-player`
+
+Your data stays unless you delete it too, so a later installation can use it again.
+ReplayGain tags written into your music files and files you exported stay where they are.
+
 ## Build from source
 
 Requirements for a fresh checkout:
